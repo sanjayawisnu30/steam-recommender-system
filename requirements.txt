@@ -1,0 +1,19 @@
+# Core Data & Numerical Computing
+numpy
+pandas
+scipy
+
+# Visualization
+matplotlib
+seaborn
+
+# Machine Learning & Recommender System
+scikit-learn
+joblib
+
+# Dataset Download (opsional jika dataset belum ada)
+kaggle
+six
+
+# Jupyter Kernel (agar .venv bisa dipakai di VS Code / Jupyter)
+ipykernel
