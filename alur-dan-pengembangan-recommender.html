@@ -251,9 +251,8 @@
     <div class="stats">
       <div class="stat"><div class="num">70.489</div><div class="lbl">catatan game yang dimainkan, dari 11.350 pemain</div></div>
       <div class="stat"><div class="num">99,8%</div><div class="lbl">kombinasi pemain dan game yang kosong (data sangat jarang)</div></div>
-      <div class="stat"><div class="num">0,087 → 0,166</div><div class="lbl">skor urutan hybrid sebelum dan sesudah perbaikan</div></div>
-      <div class="stat"><div class="num">33% → 0%</div><div class="lbl">pemain uji yang tidak mendapat saran sama sekali</div></div>
-    </div>
+      <div class="stat"><div class="num">0,087 → 0,285</div><div class="lbl">skor urutan hybrid sebelum dan sesudah semua perbaikan</div></div>
+      <div class="stat"><div class="num">33% → 0%</div><div class="lbl">pemain uji yang tidak mendapat saran sama sekali</div></div>    </div>
   </div>
 </header>
 
@@ -467,7 +466,7 @@
           <tbody id="tbody"></tbody>
         </table></div>
       </details>
-      <p class="note">Menyarankan game terpopuler untuk semua orang sulit dikalahkan di data ini, tetapi hampir tidak personal: hanya sekitar 1% katalog yang pernah disarankan.</p>
+      <p class="note">Terpopuler sulit dikalahkan oleh model awal, tetapi pemain mirip dengan 1.000 pemain dan hybrid baru (Langkah 6 dan 7) mengalahkannya secara nyata. Terpopuler hampir tidak personal: hanya sekitar 1% katalog yang pernah disarankan.</p>
     </div>
 
     <div class="grid g2 mt">
@@ -565,6 +564,73 @@
           <p class="res"><b>Hasil</b>Notebook dijalankan ulang dan angkanya cocok dengan perhitungan uji.</p>
         </div>
       </div>
+
+      <div class="tli">
+        <span class="pin" style="border-color:var(--peach-d)">6</span>
+        <div class="card">
+          <span class="tag c-peach">Langkah 6</span>
+          <h3>Memperbaiki cara pemain mirip (Perbaikan 1)</h3>
+          <p class="small muted">Pada bagian 4, pemain mirip dengan 5 pemain terbukti lemah. Tiga perbaikan dicoba: jumlah pemain mirip yang dipakai disetel, kemiripan dihitung dari pola antar game (item-based), dan riwayat dirangkum menjadi sedikit pola (SVD). Pengaturan dipilih pada pemain validasi; hasil dinilai pada 1.506 pemain uji.</p>
+          <p class="small" style="margin:10px 0 4px"><b>Skor urutan pada pemain validasi, menurut jumlah pemain mirip yang dipakai</b></p>
+          <div id="chK"></div>
+          <p class="small" style="margin:14px 0 4px"><b>Hasil pada pemain uji</b> (garis hitam: rentang ketidakpastian; di samping nama: persentase katalog yang pernah disarankan)</p>
+          <div class="legend">
+            <span><i class="c-gray"></i>Terpopuler</span>
+            <span><i class="c-blue"></i>Model awal</span>
+            <span><i class="c-mint"></i>Hasil perbaikan</span>
+            <span><i class="c-lilac"></i>Percobaan tambahan</span>
+          </div>
+          <div id="chCF"></div>
+          <p class="res"><b>Hasil</b>Jumlah pemain mirip adalah faktor terbesar: skor validasi naik dari 0,079 (5 pemain) ke 0,242 (1.000 pemain), lalu mendatar. Dengan 1.000 pemain, pemain mirip mengalahkan terpopuler secara nyata (tebakan benar 55,0% vs 46,6%; skor urutan 0,256 vs 0,206), tetapi hanya menyarankan 8,9% katalog. Item-based setara terpopuler dalam akurasi (selisih belum nyata) tetapi jauh lebih beragam (50,6% vs 1,1%). SVD tidak membantu: terbaik hanya pada 5 pola dan tetap di bawah terpopuler, karena data per pemain terlalu sedikit.</p>
+        </div>
+      </div>
+
+      <div class="tli">
+        <span class="pin" style="border-color:var(--rose-d)">7</span>
+        <div class="card">
+          <span class="tag c-rose">Langkah 7</span>
+          <h3>Membangun ulang hybrid (Perbaikan 2)</h3>
+          <p class="small muted">Hybrid lama tidak lebih baik dari komponennya. Hybrid baru memakai empat komponen yang masing-masing menilai semua game: terpopuler, kemiripan game, pemain mirip (1.000 pemain), dan item-based. Skor tiap komponen dinormalkan per pemain, lalu digabung dengan bobot yang dipilih pada pemain validasi (56 kombinasi). Dibuat dua versi (paling akurat, dan seimbang dengan syarat keragaman minimal 20%); ternyata hasilnya identik.</p>
+          <p class="small" style="margin:10px 0 4px"><b>Bobot terpilih</b></p>
+          <div id="chW"></div>
+          <p class="small" style="margin:14px 0 4px"><b>Hasil pada pemain uji</b> (skor urutan; di samping nama: persentase katalog yang pernah disarankan)</p>
+          <div id="chHy"></div>
+          <p class="res"><b>Hasil</b>Hybrid baru lebih baik dari semua komponennya dan selisihnya nyata: tebakan benar 58,2% dan skor urutan 0,285, dibanding pemain mirip 1.000 pemain (55,0%; 0,256), item-based (48,8%; 0,217), terpopuler (46,6%; 0,206), dan hybrid lama (21,7%; 0,087). Tidak ada trade-off yang harus dikorbankan: keragamannya 33,6% katalog, jauh di atas pemain mirip saja (8,9%). Yang kokoh adalah kesimpulan bahwa gabungan mengalahkan komponen tunggal, bukan nilai bobotnya: banyak kombinasi bobot selisihnya masih dalam derau validasi. Kemiripan game yang lemah bila dipakai sendiri (0,06) tetap berguna sebagai pelengkap.</p>
+          <p class="note">Fungsi rekomendasi per pemain diuji terhadap ranking evaluasi ini. Awalnya hanya 3% top-10 yang identik, karena fungsi memakai item-based dengan jam main sedangkan evaluasi memakai masukan main/tidak. Setelah diselaraskan, 99,9% identik pada 3.012 pemain uji (sisanya hanya beda urutan pada skor seri).</p>
+        </div>
+      </div>
+
+      <div class="tli">
+        <span class="pin" style="border-color:var(--blue-d)">8</span>
+        <div class="card">
+          <span class="tag c-blue">Langkah 8</span>
+          <h3>Membandingkan algoritma lain untuk kemiripan game</h3>
+          <p class="small muted">Cara menghitung kemiripan game diganti-ganti, semuanya tanpa pelatihan berlabel: tetangga terdekat dengan ukuran jarak lain (Jaccard, Dice, Bray-Curtis, euclidean, manhattan), merangkum ciri menjadi sedikit pola (LSA, PCA, NMF), dan mengelompokkan game (K-means, Bisecting K-means, Agglomerative, GMM). Pembagian data dan cara menilai sama dengan sebelumnya. Pengaturan tiap algoritma dipilih pada pemain validasi, lalu dinilai pada 1.506 pemain uji. Skor urutan pada data uji; garis hitam adalah rentang ketidakpastian.</p>
+          <div class="legend">
+            <span><i class="c-gray"></i>Terpopuler</span>
+            <span><i class="c-blue"></i>Acuan lama</span>
+            <span><i class="c-lilac"></i>Algoritma baru</span>
+          </div>
+          <div id="chGame"></div>
+          <p class="res"><b>Hasil</b>Tidak ada yang mendekati terpopuler (0,206). Pilihan ciri lebih berpengaruh daripada pilihan algoritma: NMF (0,096), LSA pada ciri + deskripsi (0,089), dan tetangga Jaccard (0,083) nyata lebih baik dari cara awal (0,060), sedangkan mengganti ukuran jarak pada ciri yang sama tidak mengubah apa-apa. Pengelompokan yang tampak kuat (K-means 0,166) ternyata bekerja seperti terpopuler yang disaring per kelompok (lihat bagian 6).</p>
+        </div>
+      </div>
+
+      <div class="tli">
+        <span class="pin" style="border-color:var(--mint-d)">9</span>
+        <div class="card">
+          <span class="tag c-mint">Langkah 9</span>
+          <h3>Membandingkan algoritma lain untuk pemain mirip</h3>
+          <p class="small muted">Hal yang sama untuk sisi pemain: ukuran kemiripan pemain lain (Pearson, Jaccard, Dice, euclidean), merangkum riwayat menjadi sedikit pola (PCA, SVD, NMF), dan mengelompokkan pemain (K-means, Bisecting K-means, Agglomerative, GMM). Pembanding utamanya adalah pemain mirip dengan 1.000 pemain terdekat (hasil Langkah 6).</p>
+          <div class="legend">
+            <span><i class="c-gray"></i>Terpopuler</span>
+            <span><i class="c-blue"></i>Acuan lama</span>
+            <span><i class="c-lilac"></i>Algoritma baru</span>
+          </div>
+          <div id="chUser"></div>
+          <p class="res"><b>Hasil</b>Tidak ada yang mengalahkan pemain mirip dengan 1.000 pemain (0,256), yang sendiri sudah di atas terpopuler (0,206). Ukuran kemiripan hampir tidak berpengaruh (0,251 sampai 0,256); jumlah pemain mirip yang dipakai yang menentukan. Mengelompokkan pemain dengan K-means pada profil genre dan tag (0,228) masih di atas terpopuler dan jauh lebih cepat, tetapi tidak menyaingi pemain mirip. Metode perangkum pola (PCA, SVD, NMF) paling lemah (0,165 sampai 0,178), di bawah terpopuler.</p>
+        </div>
+      </div>
     </div>
   </div>
 </section>
@@ -573,7 +639,7 @@
 <section class="band" id="temuan">
   <div class="wrap">
     <div class="sec-head">
-      <h2>6. Dua temuan yang mengubah cara membaca hasil</h2>
+      <h2>6. Tiga temuan yang mengubah cara membaca hasil</h2>
     </div>
     <div class="card">
       <h3>"Hybrid terbaik adalah tanpa gabungan" ternyata menyesatkan</h3>
@@ -582,7 +648,12 @@
     </div>
     <div class="call c-peach mt" style="border-color:var(--peach-d)">
       <h3>Akurasi dan keragaman saling bertukar</h3>
-      <p class="small">Menambahkan unsur popularitas menaikkan tebakan benar menjadi 53,8% pemain, tetapi keragaman saran turun dari 41% ke 18% katalog. Pilihannya perlu diputuskan: lebih akurat tetapi seragam, atau sedikit kurang akurat tetapi lebih personal.</p>
+      <p class="small">Menambahkan unsur popularitas menaikkan tebakan benar menjadi 53,8% pemain, tetapi keragaman saran turun dari 41% ke 18% katalog. Pilihannya perlu diputuskan: lebih akurat tetapi seragam, atau sedikit kurang akurat tetapi lebih personal. Perbaikan 2 (Langkah 7) kemudian menemukan campuran empat komponen yang mencapai 58,2% tebakan benar dengan keragaman 33,6% katalog, sehingga pertukaran ini tidak selalu harus dikorbankan.</p>
+    </div>
+    <div class="card mt">
+      <h3>Hasil yang tampak bagus belum tentu informatif</h3>
+      <p class="small muted">Pada pengelompokan game, varian "hanya kelompok" mendapat skor urutan 0,143 sampai 0,206, jauh di atas ciri game lainnya. Ternyata itu terpopuler yang menyamar: pengaturan terbaiknya selalu jumlah kelompok paling sedikit, skor turun saat kelompok diperbanyak (K-means pada pemain validasi: 0,151 pada 5 kelompok menjadi 0,071 pada 200), dan satu varian yang membentuk satu kelompok raksasa persis sama dengan terpopuler (skor 0,2060). Di notebook ditambahkan kolom "overlap dg popularitas" agar hal seperti ini terlihat. Grafik: persentase dari 10 saran yang sama dengan daftar terpopuler.</p>
+      <div id="chOverlap"></div>
     </div>
   </div>
 </section>
@@ -601,14 +672,16 @@
           <li>Data tidak punya waktu, sehingga game yang disembunyikan dipilih acak.</li>
           <li>Pengukuran offline cenderung menguntungkan game populer.</li>
           <li>Sekitar 23% catatan belum cocok dengan katalog.</li>
+          <li>Perbandingan algoritma baru memakai satu pembagian data (seed 42). Selisih yang kecil belum tentu bertahan di pembagian lain.</li>
         </ul>
       </div>
       <div class="card">
         <h3>Bisa dikerjakan berikutnya</h3>
         <ul class="clean small">
-          <li>Memutuskan apakah unsur popularitas dijadikan pilihan di sistem.</li>
+          <li>Memutuskan bobot popularitas di sistem (hybrid baru memakainya sebagai satu dari empat komponen).</li>
           <li>Mencocokkan nama game dengan lebih longgar (fuzzy matching) untuk menaikkan cakupan.</li>
-          <li>Mencoba cara yang lebih tahan data jarang (berbasis game, atau faktorisasi matriks).</li>
+          <li>Memasukkan algoritma baru yang unggul di tiap sisi (NMF atau tetangga Jaccard untuk game, K-means pada profil genre dan tag untuk pemain) sebagai komponen hybrid, lalu mengukur ulang.</li>
+          <li>Membandingkan dengan metode terawasi (misalnya XGBoost atau LightGBM sebagai pengurut ulang) bila memang dibutuhkan. Belum dikerjakan.</li>
           <li>Memakai catatan "dibeli" sebagai sinyal tambahan.</li>
           <li>Memeriksa apakah perbaikan ini perlu diterapkan di paket <em>recsys</em>.</li>
         </ul>
@@ -731,24 +804,28 @@
 
   /* hasil utama */
   var MODELS = [
+    { name: 'Hybrid baru (4 komponen)', note: 'perbaikan 2', hit: 58.2, ndcg: 0.285, cov: 33.6, cls: 'c-mint', info: 'Terpopuler, kemiripan game, pemain mirip (1.000), dan item-based digabung dengan bobot hasil penyetelan.' },
+    { name: 'Pemain mirip (1.000 pemain)', note: 'perbaikan 1', hit: 55.0, ndcg: 0.256, cov: 8.9, cls: 'c-mint', info: 'Akurat, tetapi hanya menyarankan sekitar 9% katalog.' },
+    { name: 'Berdasarkan game (item-based)', note: 'perbaikan 1', hit: 48.8, ndcg: 0.217, cov: 50.6, cls: 'c-mint', info: 'Akurasi setara terpopuler, tetapi jauh lebih beragam.' },
+    { name: 'Perangkum pola (SVD, 5 pola)', note: 'percobaan tambahan', hit: 40.8, ndcg: 0.166, cov: 2.1, cls: 'c-lilac', info: 'Tidak membantu: data per pemain terlalu sedikit untuk dimodelkan.' },
     { name: 'Hybrid + unsur popularitas', note: 'percobaan tambahan', hit: 53.8, ndcg: 0.234, cov: 18.4, cls: 'c-lilac', info: 'Paling akurat, tetapi saran jadi lebih seragam.' },
     { name: 'Terpopuler untuk semua', note: 'cara sederhana', hit: 46.6, ndcg: 0.206, cov: 1.1, cls: 'c-gray', info: 'Menyarankan game yang sama untuk semua orang.' },
-    { name: 'Hybrid yang diperbaiki', note: 'hasil perbaikan', hit: 39.3, ndcg: 0.166, cov: 40.9, cls: 'c-mint', info: '20 pemain mirip + profil seluruh game pemain.' },
+    { name: 'Hybrid diperbaiki (langkah 3)', note: 'hasil perbaikan', hit: 39.3, ndcg: 0.166, cov: 40.9, cls: 'c-mint', info: '20 pemain mirip + profil seluruh game pemain.' },
     { name: 'Pemain mirip (20 pemain)', note: 'model awal', hit: 32.3, ndcg: 0.136, cov: 28.5, cls: 'c-blue', info: 'Hanya mengisi sekitar 7 dari 10 slot rata-rata.' },
     { name: 'Hybrid versi awal', note: 'model awal, 5 pemain mirip', hit: 21.7, ndcg: 0.087, cov: 47.2, cls: 'c-blue', info: 'Konfigurasi bawaan notebook sebelum diperbaiki.' },
     { name: 'Pemain mirip (5 pemain)', note: 'model awal', hit: 17.5, ndcg: 0.065, cov: 30.9, cls: 'c-blue', info: 'Sepertiga pemain tidak mendapat saran sama sekali.' },
     { name: 'Kemiripan game', note: 'model awal', hit: 16.5, ndcg: 0.064, cov: 46.3, cls: 'c-blue', info: 'Hanya memakai satu game acuan per pemain.' }
   ];
   var METRICS = {
-    hit: { f: function (m) { return m.hit; }, lab: function (m) { return fmt(m.hit) + '%'; }, scale: PCT, ex: '<b>Tebakan benar:</b> dari 100 pemain, berapa yang minimal satu game tersembunyinya muncul di 10 saran teratas. Lintasan penuh berarti 100% pemain.' },
+    hit: { f: function (m) { return m.hit; }, lab: function (m) { return fmt(m.hit.toFixed(1)) + '%'; }, scale: PCT, ex: '<b>Tebakan benar:</b> dari 100 pemain, berapa yang minimal satu game tersembunyinya muncul di 10 saran teratas. Lintasan penuh berarti 100% pemain.' },
     ndcg: { f: function (m) { return m.ndcg * 100; }, lab: function (m) { return fmt(m.ndcg.toFixed(3)); }, scale: ['0', '0,25', '0,5', '0,75', '1,0'], ex: '<b>Skor urutan (0 sampai 1):</b> menilai apakah tebakan benar muncul di urutan atas. Lintasan penuh berarti skor sempurna (1,0).' },
-    cov: { f: function (m) { return m.cov; }, lab: function (m) { return fmt(m.cov) + '%'; }, scale: PCT, ex: '<b>Keragaman saran:</b> persentase katalog yang pernah disarankan. Rendah berarti saran seragam untuk semua orang. Lebih tinggi tidak selalu lebih akurat, jadi baca bersama dua tab lainnya.' }
+    cov: { f: function (m) { return m.cov; }, lab: function (m) { return fmt(m.cov.toFixed(1)) + '%'; }, scale: PCT, ex: '<b>Keragaman saran:</b> persentase katalog yang pernah disarankan. Rendah berarti saran seragam untuk semua orang. Lebih tinggi tidak selalu lebih akurat, jadi baca bersama dua tab lainnya.' }
   };
   function drawMain(key) {
     var M = METRICS[key];
     var rows = MODELS.slice().sort(function (a, b) { return M.f(b) - M.f(a); }).map(function (m) {
       return { name: m.name, note: m.note, v: M.f(m), cls: m.cls, label: M.lab(m),
-        tip: [m.name, [m.info, 'Tebakan benar: ' + fmt(m.hit) + '% pemain', 'Skor urutan: ' + fmt(m.ndcg.toFixed(3)), 'Keragaman saran: ' + fmt(m.cov) + '% katalog']] };
+        tip: [m.name, [m.info, 'Tebakan benar: ' + fmt(m.hit.toFixed(1)) + '% pemain', 'Skor urutan: ' + fmt(m.ndcg.toFixed(3)), 'Keragaman saran: ' + fmt(m.cov.toFixed(1)) + '% katalog']] };
     });
     $('explain').innerHTML = M.ex;
     meters($('chMain'), rows, { max: 100, scale: M.scale });
@@ -762,7 +839,7 @@
   drawMain('hit');
   MODELS.forEach(function (m) {
     var tr = document.createElement('tr');
-    tr.innerHTML = '<td>' + m.name + ' <small class="muted">(' + m.note + ')</small></td><td class="n">' + fmt(m.hit) + '%</td><td class="n">' + fmt(m.ndcg.toFixed(3)) + '</td><td class="n">' + fmt(m.cov) + '%</td>';
+    tr.innerHTML = '<td>' + m.name + ' <small class="muted">(' + m.note + ')</small></td><td class="n">' + fmt(m.hit.toFixed(1)) + '%</td><td class="n">' + fmt(m.ndcg.toFixed(3)) + '</td><td class="n">' + fmt(m.cov.toFixed(1)) + '%</td>';
     $('tbody').appendChild(tr);
   });
 
@@ -772,7 +849,8 @@
     var xs = function (v) { return L + v / 55 * (W - L - R); };
     var ys = function (v) { return H - B - v / 60 * (H - T - B); };
     var col = { 'c-gray': ['#e2e2e2', '#8a8a8a'], 'c-blue': ['#cfe3f8', '#4f8ccb'], 'c-mint': ['#cdeedd', '#3f9d73'], 'c-lilac': ['#ddd5f6', '#7b66c9'] };
-    var short = { 'Hybrid + unsur popularitas': ['Hybrid + popularitas', 'r'], 'Terpopuler untuk semua': ['Terpopuler', 'r'], 'Hybrid yang diperbaiki': ['Hybrid diperbaiki', 'l'],
+    var short = { 'Hybrid + unsur popularitas': ['Hybrid + popularitas', 'r'], 'Terpopuler untuk semua': ['Terpopuler', 'r'], 'Hybrid diperbaiki (langkah 3)': ['Hybrid langkah 3', 'l'],
+      'Hybrid baru (4 komponen)': ['Hybrid baru', 'l'], 'Pemain mirip (1.000 pemain)': ['Pemain mirip (1.000)', 't'], 'Berdasarkan game (item-based)': ['Item-based', 'l'], 'Perangkum pola (SVD, 5 pola)': ['SVD', 'r'],
       'Pemain mirip (20 pemain)': ['Pemain mirip (20)', 'r'], 'Hybrid versi awal': ['Hybrid awal', 'l'], 'Pemain mirip (5 pemain)': ['Pemain mirip (5)', 'r'], 'Kemiripan game': ['Kemiripan game', 'b'] };
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Diagram sebar akurasi dan keragaman saran">';
     s += '<rect x="' + xs(27) + '" y="' + ys(60) + '" width="' + (xs(55) - xs(27)) + '" height="' + (ys(33) - ys(60)) + '" rx="8" fill="#e8f6ee" opacity=".7"/>';
@@ -784,13 +862,13 @@
     MODELS.forEach(function (m) {
       var c = col[m.cls], sh = short[m.name], x = xs(m.cov), y = ys(m.hit);
       s += '<g class="pt" tabindex="0" data-n="' + m.name + '"><circle cx="' + x + '" cy="' + y + '" r="9" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="2.5"/>' +
-        '<text x="' + (sh[1] === 'r' ? x + 14 : sh[1] === 'b' ? x : x - 14) + '" y="' + (sh[1] === 'b' ? y + 26 : y + 4) + '" text-anchor="' + (sh[1] === 'r' ? 'start' : sh[1] === 'b' ? 'middle' : 'end') + '" font-size="13" fill="#2b2f3a" font-weight="600">' + sh[0] + '</text></g>';
+        '<text x="' + (sh[1] === 'r' ? x + 14 : (sh[1] === 'b' || sh[1] === 't') ? x : x - 14) + '" y="' + (sh[1] === 'b' ? y + 26 : sh[1] === 't' ? y - 15 : y + 4) + '" text-anchor="' + (sh[1] === 'r' ? 'start' : (sh[1] === 'b' || sh[1] === 't') ? 'middle' : 'end') + '" font-size="13" fill="#2b2f3a" font-weight="600">' + sh[0] + '</text></g>';
     });
     s += '</svg>';
     $('scatter').innerHTML = s;
     Array.prototype.forEach.call(document.querySelectorAll('#scatter .pt'), function (g) {
       var m = MODELS.filter(function (x) { return x.name === g.getAttribute('data-n'); })[0];
-      bindTip(g, m.name, [m.info, 'Tebakan benar: ' + fmt(m.hit) + '%', 'Keragaman saran: ' + fmt(m.cov) + '%']);
+      bindTip(g, m.name, [m.info, 'Tebakan benar: ' + fmt(m.hit.toFixed(1)) + '%', 'Keragaman saran: ' + fmt(m.cov.toFixed(1)) + '%']);
     });
   })();
 
@@ -801,6 +879,82 @@
     { name: 'C. B + deskripsi game', v: 15.4, ci: 1.9, cls: 'c-lilac', label: '15,4%' },
     { name: 'D. Deskripsi saja', v: 6.6, ci: 1.3, cls: 'c-lilac', label: '6,6%' }
   ], { max: 100, scale: PCT });
+
+  /* perbandingan algoritma: skor urutan (NDCG@10) pada pemain uji, lintasan penuh = 0,4 */
+  (function () {
+    var SC = ['0', '0,1', '0,2', '0,3', '0,4'];
+    function rows(list) {
+      return list.map(function (r) {
+        var lab = fmt(r[2].toFixed(3));
+        return { name: r[0], note: r[1], v: r[2] * 100, ci: r[3] * 100, cls: r[4], label: lab,
+          tip: [r[0], ['Skor urutan: ' + lab, 'Rentang ketidakpastian: +/- ' + fmt(r[3].toFixed(3))]] };
+      });
+    }
+    meters($('chGame'), rows([
+      ['Terpopuler untuk semua', 'cara sederhana', 0.2060, 0.0148, 'c-gray'],
+      ['K-means, hanya kelompok', 'terpopuler per kelompok', 0.1662, 0.0135, 'c-lilac'],
+      ['NMF', '50 pola', 0.0955, 0.0111, 'c-lilac'],
+      ['LSA pada ciri + deskripsi', '400 pola', 0.0891, 0.0112, 'c-lilac'],
+      ['Kemiripan ciri + deskripsi', 'langkah 2, tanpa perangkum', 0.0874, 0.0108, 'c-blue'],
+      ['Tetangga terdekat, Jaccard', 'ciri ada/tidak ada', 0.0833, 0.0103, 'c-lilac'],
+      ['PCA', '200 pola', 0.0819, 0.0099, 'c-lilac'],
+      ['Tetangga terdekat, cosine', 'ciri awal', 0.0645, 0.0097, 'c-lilac'],
+      ['Kemiripan game, cara awal', '1 game acuan', 0.0635, 0.0093, 'c-blue'],
+      ['Kemiripan game, profil seluruh game', 'ciri awal', 0.0595, 0.0087, 'c-blue'],
+      ['K-means sebagai penyaring', 'kelompok + kemiripan', 0.0546, 0.0074, 'c-lilac']
+    ]), { max: 40, scale: SC });
+    meters($('chUser'), rows([
+      ['Pemain mirip, 1.000 pemain', 'pembanding utama', 0.2562, 0.0159, 'c-blue'],
+      ['Pemain mirip, ukuran Pearson', '', 0.2560, 0.0156, 'c-lilac'],
+      ['Pemain mirip, ukuran Jaccard', '', 0.2553, 0.0150, 'c-lilac'],
+      ['Pemain mirip di ruang pola SVD', '50 pola', 0.2511, 0.0151, 'c-lilac'],
+      ['Pemain mirip, ukuran euclidean', '', 0.2332, 0.0147, 'c-lilac'],
+      ['K-means pada profil genre dan tag', '10 kelompok', 0.2282, 0.0136, 'c-lilac'],
+      ['Berdasarkan game (item-CF)', '', 0.2167, 0.0144, 'c-blue'],
+      ['Terpopuler untuk semua', 'cara sederhana', 0.2060, 0.0148, 'c-gray'],
+      ['Agglomerative (ward)', '10 kelompok', 0.1914, 0.0133, 'c-lilac'],
+      ['GMM', '30 kelompok', 0.1793, 0.0127, 'c-lilac'],
+      ['PCA, rekonstruksi', '2 pola', 0.1780, 0.0136, 'c-lilac'],
+      ['SVD, rekonstruksi', '5 pola', 0.1658, 0.0127, 'c-blue'],
+      ['NMF, rekonstruksi', '2 pola', 0.1649, 0.0131, 'c-lilac']
+    ]), { max: 40, scale: SC });
+    meters($('chOverlap'), [
+      { name: 'Agglomerative (average)', note: 'satu kelompok raksasa', v: 100, cls: 'c-gray', label: '100%' },
+      { name: 'Bisecting K-means', v: 48, cls: 'c-lilac', label: '48%' },
+      { name: 'Agglomerative (ward)', v: 44, cls: 'c-lilac', label: '44%' },
+      { name: 'GMM', v: 37, cls: 'c-lilac', label: '37%' },
+      { name: 'K-means', v: 29, cls: 'c-lilac', label: '29%' }
+    ], { max: 100, scale: PCT });
+    /* Langkah 6 dan 7: Perbaikan 1 (pemain mirip) dan Perbaikan 2 (hybrid baru) */
+    meters($('chK'), [
+      { name: '5 pemain mirip', note: 'bawaan awal', v: 7.85, cls: 'c-blue', label: '0,079' },
+      { name: '20 pemain mirip', v: 14.19, cls: 'c-blue', label: '0,142' },
+      { name: '100 pemain mirip', v: 20.55, cls: 'c-blue', label: '0,206' },
+      { name: '500 pemain mirip', v: 23.48, cls: 'c-blue', label: '0,235' },
+      { name: '1.000 pemain mirip', note: 'terpilih', v: 24.16, cls: 'c-mint', label: '0,242' },
+      { name: '5.000 pemain mirip', v: 24.07, cls: 'c-blue', label: '0,241' }
+    ], { max: 40, scale: SC });
+    meters($('chCF'), rows([
+      ['Pemain mirip, 1.000 pemain', '8,9% katalog', 0.2562, 0.0159, 'c-mint'],
+      ['Berdasarkan game (item-based)', '50,6% katalog', 0.2167, 0.0144, 'c-mint'],
+      ['Terpopuler untuk semua', '1,1% katalog', 0.2060, 0.0148, 'c-gray'],
+      ['SVD, 5 pola', '2,1% katalog', 0.1658, 0.0127, 'c-lilac'],
+      ['Pemain mirip, 5 pemain', 'bawaan awal, 30,9% katalog', 0.0654, 0.0090, 'c-blue']
+    ]), { max: 40, scale: SC });
+    meters($('chW'), [
+      { name: 'Berdasarkan game (item-based)', v: 40, cls: 'c-mint', label: '0,4' },
+      { name: 'Terpopuler', v: 20, cls: 'c-gray', label: '0,2' },
+      { name: 'Kemiripan game', v: 20, cls: 'c-lilac', label: '0,2' },
+      { name: 'Pemain mirip (1.000 pemain)', v: 20, cls: 'c-blue', label: '0,2' }
+    ], { max: 100, scale: ['0', '0,25', '0,5', '0,75', '1,0'] });
+    meters($('chHy'), rows([
+      ['Hybrid baru (4 komponen)', '33,6% katalog', 0.2849, 0.0157, 'c-mint'],
+      ['Pemain mirip, 1.000 pemain', '8,9% katalog', 0.2562, 0.0159, 'c-blue'],
+      ['Berdasarkan game (item-based)', '50,6% katalog', 0.2167, 0.0144, 'c-blue'],
+      ['Terpopuler untuk semua', '1,1% katalog', 0.2060, 0.0148, 'c-gray'],
+      ['Hybrid lama (50:50, 5 pemain)', '47,2% katalog', 0.0869, 0.0105, 'c-blue']
+    ]), { max: 40, scale: SC });
+  })();
 
   /* kolom langkah hybrid, dengan lintasan berbatas */
   (function () {
