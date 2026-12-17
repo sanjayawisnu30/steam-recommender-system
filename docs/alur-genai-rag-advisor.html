@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alur &amp; Hasil GenAI RAG: Steam Game Advisor (Gemini 3.5 Flash Lite)</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfaf7; --alt: #f3f5fa; --card: #ffffff; --ink: #2b2f3a; --ink2: #5b6270; --line: #e6e4dd; --trackbg: #eeece6; --tick: #d8d5cc;
+    --blue: #cfe3f8;   --blue-d: #4f8ccb;
+    --mint: #cdeedd;   --mint-d: #3f9d73;
+    --peach: #fddcc8;  --peach-d: #db7a3f;
+    --lilac: #ddd5f6;  --lilac-d: #7b66c9;
+    --butter: #fbeab0; --butter-d: #c49a17;
+    --rose: #f8d3e1;   --rose-d: #cb5f92;
+    --gray: #e2e2e2;   --gray-d: #8a8a8a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 74px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1, h2, h3, h4 { line-height: 1.3; margin: 0; }
+  p { margin: 0 0 12px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86em; background: #f1efe9; padding: 1px 6px; border-radius: 5px; color: #3d3560; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+  .muted { color: var(--ink2); } .small { font-size: 14px; } .mt { margin-top: 16px; }
+  .note { font-size: 13px; color: var(--ink2); margin: 12px 0 0; }
+
+  .top { position: sticky; top: 0; z-index: 50; background: rgba(251,250,247,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; gap: 18px; height: 56px; }
+  .brand { font-weight: 700; white-space: nowrap; text-decoration: none; color: var(--ink); }
+  nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; justify-content: flex-end; }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; color: var(--ink2); white-space: nowrap; }
+  nav a:hover { background: var(--peach); color: var(--ink); }
+  nav a.active { background: var(--ink); color: #fff; }
+  @media (max-width: 760px) { .brand { display: none; } nav { justify-content: flex-start; } }
+
+  .hero { padding: 54px 0 42px; background: #fdf4ee; border-bottom: 1px solid var(--line); }
+  .hero h1 { font-size: clamp(27px, 4.4vw, 39px); max-width: 780px; letter-spacing: -.01em; }
+  .hero .lead { font-size: 17.5px; color: var(--ink2); max-width: 690px; margin: 14px 0 26px; }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .stat { background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--peach-d); border-radius: 10px; padding: 14px 16px; }
+  .stat.s-mint { border-top-color: var(--mint-d); }
+  .stat.s-blue { border-top-color: var(--blue-d); }
+  .stat.s-lilac { border-top-color: var(--lilac-d); }
+  .stat .num { font-size: 24px; font-weight: 700; line-height: 1.2; }
+  .stat .lbl { font-size: 13.5px; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+
+  section.band { padding: 56px 0; }
+  section.band:nth-of-type(even) { background: var(--alt); }
+  .sec-head { margin-bottom: 22px; max-width: 740px; }
+  h2 { font-size: clamp(22px, 3.3vw, 29px); }
+  .sec-head p { color: var(--ink2); margin-top: 8px; }
+  h3 { font-size: 17px; margin-bottom: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+  .c-gray { background: var(--gray); border-color: var(--gray-d); }
+  .c-blue { background: var(--blue); border-color: var(--blue-d); }
+  .c-mint { background: var(--mint); border-color: var(--mint-d); }
+  .c-lilac { background: var(--lilac); border-color: var(--lilac-d); }
+  .c-peach { background: var(--peach); border-color: var(--peach-d); }
+  .c-rose { background: var(--rose); border-color: var(--rose-d); }
+  .c-butter { background: var(--butter); border-color: var(--butter-d); }
+
+  .pipe { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .node { position: relative; border-radius: 10px; padding: 14px 12px; border: 2px solid; }
+  .node .no { font-size: 12px; font-weight: 700; color: var(--ink2); }
+  .node h4 { font-size: 14.5px; margin: 2px 0 4px; }
+  .node p { font-size: 12.5px; color: var(--ink2); margin: 0; line-height: 1.45; }
+  .node:not(:last-child)::after { content: "\2192"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: var(--ink2); z-index: 2; font-weight: 700; }
+  @media (max-width: 900px) { .pipe { grid-template-columns: repeat(2, 1fr); } .node::after { display: none; } }
+  @media (max-width: 520px) { .pipe { grid-template-columns: 1fr; } }
+
+  /* before-after rows */
+  .rr-row { display: grid; grid-template-columns: 60px 1.4fr 80px 92px 115px 80px; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; margin-bottom: 8px; font-size: 14px; }
+  .rr-row.head { background: #f3f2ec; font-size: 12px; font-weight: 700; color: var(--ink2); text-transform: uppercase; border: 0; }
+  .rr-row.low { background: #f4fbf7; border-color: #b7e4cc; }
+  .rr-row.high { background: #fff5f7; border-color: #f2b7c9; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 6px; border: 1px solid; }
+  .up { color: var(--mint-d); font-weight: 700; }
+  .dn { color: var(--rose-d); font-weight: 700; }
+  @media (max-width: 760px) { .rr-row { grid-template-columns: 52px 1fr 74px; } .rr-row .hm { display: none; } }
+
+  /* scenario tabs */
+  .tabs { display: inline-flex; background: var(--trackbg); border-radius: 8px; padding: 3px; gap: 2px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { border: 0; background: transparent; font: inherit; font-size: 13.5px; padding: 6px 13px; border-radius: 6px; cursor: pointer; color: var(--ink2); }
+  .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); font-weight: 700; }
+  .chat-box { background: #f7f6f2; border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .bubble { padding: 12px 16px; border-radius: 10px; margin-bottom: 12px; font-size: 14.5px; }
+  .bubble.user { background: var(--blue); border: 1.5px solid var(--blue-d); margin-left: auto; max-width: 85%; }
+  .bubble.ai { background: #fff; border: 1.5px solid var(--mint-d); max-width: 100%; line-height: 1.65; }
+  .bubble.ai ul { margin: 6px 0 8px; padding-left: 20px; }
+  .bubble.ai li { margin-bottom: 4px; }
+  .meta-pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--mint); border: 1px solid var(--mint-d); color: #1f5c41; margin-bottom: 8px; }
+
+  ul.clean { margin: 0; padding-left: 20px; } ul.clean li { margin-bottom: 7px; }
+  .call { border-radius: 12px; padding: 18px 20px; border: 2px solid; }
+  .call p:last-child { margin-bottom: 0; }
+  svg text { font-family: inherit; }
+  footer { background: #2b2f3a; color: #cfd3dc; padding: 26px 0; font-size: 14px; }
+  @media print { .top { display: none; } .card, .hero { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <a class="brand" href="#ringkasan">Alur GenAI RAG · Gemini Advisor</a>
+    <nav id="nav" aria-label="Menu halaman">
+      <a href="#ringkasan">Ringkasan</a>
+      <a href="#alur">Alur</a>
+      <a href="#rag">Bahan RAG</a>
+      <a href="#rerank">ML + DL Re-Rank</a>
+      <a href="#live">Hasil Live Gemini</a>
+      <a href="#artefak">Artefak</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero" id="ringkasan">
+  <div class="wrap">
+    <h1>Alur &amp; hasil Generative AI: Gemini Advisor berbasis RAG &amp; Re-Ranking</h1>
+    <p class="lead">Rangkuman visual dari notebook <em>GenAI_RAG_Pipeline.ipynb</em>: bagaimana hasil rekomendasi ML, sentimen DL, deskripsi game, dan spesifikasi PC digabungkan menjadi "lembar contekan" (RAG) lalu dijawab secara natural oleh <strong>Gemini 3.5 Flash Lite</strong>.</p>
+    <div class="stats">
+      <div class="stat s-blue"><div class="num">3.500 game</div><div class="lbl">terindeks di <code>rag_index.joblib</code> (5,9 MB) lengkap dengan deskripsi &amp; spek PC</div></div>
+      <div class="stat s-lilac"><div class="num">346 game DL</div><div class="lbl">terhubung langsung ke skor sentimen, status <em>Refund Risk</em>, &amp; kutipan ulasan</div></div>
+      <div class="stat"><div class="num">ML + DL Fusion</div><div class="lbl"><em>Trove</em> &amp; <em>Warface</em> otomatis turun peringkat, <em>Garry's Mod</em> &amp; <em>The Forest</em> naik ke Top-3</div></div>
+      <div class="stat s-mint"><div class="num">4 / 4 Live OK</div><div class="lbl">uji nyata ke <code>gemini-3.5-flash-lite</code> (Interactions API) akurat &amp; anti-halusinasi</div></div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="alur">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>1. Alur kerja di notebook (6 tahap)</h2>
+      <p>Supaya Gemini tidak mengarang jawaban, setiap pertanyaan user selalu dibekali data faktual dari ML, DL, dan katalog Steam terlebih dahulu.</p>
+    </div>
+    <div class="pipe">
+      <div class="node c-blue"><span class="no">Tahap 1</span><h4>Muat 5 Sumber</h4><p>Katalog, deskripsi, spek PC, banner, &amp; hasil DL</p></div>
+      <div class="node c-mint"><span class="no">Tahap 2</span><h4>Indeks RAG</h4><p>Bangun mesin cari TF-IDF untuk 3.500 game</p></div>
+      <div class="node c-lilac"><span class="no">Tahap 3</span><h4>Re-Ranking</h4><p>Gabung 70% ML + 30% DL &amp; penalti risiko</p></div>
+      <div class="node c-butter"><span class="no">Tahap 4</span><h4>Susun Contekan</h4><p>Format peringkat, spek PC, &amp; kutipan pro/kontra</p></div>
+      <div class="node c-peach"><span class="no">Tahap 5</span><h4>Gemini API</h4><p>Kirim ke <code>/v1beta/interactions</code> (<code>.env</code>)</p></div>
+      <div class="node c-rose"><span class="no">Tahap 6</span><h4>Uji 4 Skenario</h4><p>Cek spek PC, alasan risiko, komparasi, &amp; anti-halusinasi</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="rag">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>2. Sumber "Lembar Contekan" (Arsitektur RAG)</h2>
+      <p>Lima file data nyata digabung per <code>appid</code> agar Gemini selalu menjawab berdasarkan fakta yang benar-benar ada di sistem.</p>
+    </div>
+    <div class="card">
+      <svg viewBox="0 0 880 195" width="100%" role="img" aria-label="Diagram alur 5 sumber RAG menuju Gemini 3.5 Flash Lite">
+        <defs><marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#5b6270"/></marker></defs>
+        <rect x="8" y="8" width="230" height="32" rx="8" fill="#cfe3f8" stroke="#4f8ccb" stroke-width="1.8"/>
+        <text x="123" y="29" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b2f3a">1. steam.csv (Genre, Harga, Rating)</text>
+
+        <rect x="8" y="46" width="230" height="32" rx="8" fill="#cdeedd" stroke="#3f9d73" stroke-width="1.8"/>
+        <text x="123" y="67" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b2f3a">2. steam_description_data.csv</text>
+
+        <rect x="8" y="84" width="230" height="32" rx="8" fill="#fbeab0" stroke="#c49a17" stroke-width="1.8"/>
+        <text x="123" y="105" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b2f3a">3. steam_requirements_data (PC)</text>
+
+        <rect x="8" y="122" width="230" height="32" rx="8" fill="#ddd5f6" stroke="#7b66c9" stroke-width="1.8"/>
+        <text x="123" y="143" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b2f3a">4. Hasil DL (Skor, Risk, Kutipan)</text>
+
+        <rect x="8" y="160" width="230" height="30" rx="8" fill="#e2e2e2" stroke="#8a8a8a" stroke-width="1.8"/>
+        <text x="123" y="180" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2b2f3a">5. steam_media_data (Banner UI)</text>
+
+        <path d="M238 24 L285 98 M238 62 L285 98 M238 100 L285 98 M238 138 L285 98 M238 175 L285 98" stroke="#5b6270" stroke-width="1.5" fill="none" marker-end="url(#arw)"/>
+
+        <rect x="292" y="46" width="180" height="104" rx="10" fill="#fff" stroke="#db7a3f" stroke-width="2"/>
+        <text x="382" y="74" text-anchor="middle" font-size="11" font-weight="700" fill="#db7a3f">MESIN CARI RAG</text>
+        <text x="382" y="96" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">rag_index.joblib</text>
+        <text x="382" y="116" text-anchor="middle" font-size="11" fill="#5b6270">3.500 game · 5,9 MB</text>
+        <text x="382" y="132" text-anchor="middle" font-size="11" fill="#5b6270">TF-IDF + Kandidat Aktif</text>
+
+        <line x1="472" y1="98" x2="512" y2="98" stroke="#5b6270" stroke-width="2" marker-end="url(#arw)"/>
+
+        <rect x="518" y="38" width="192" height="120" rx="10" fill="#fddcc8" stroke="#db7a3f" stroke-width="2"/>
+        <text x="614" y="64" text-anchor="middle" font-size="10.5" font-weight="700" fill="#9a4414">GEMINI INTERACTIONS API</text>
+        <text x="614" y="86" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">gemini-3.5-flash-lite</text>
+        <text x="614" y="106" text-anchor="middle" font-size="11" fill="#5b6270">Endpoint: /v1beta/interactions</text>
+        <text x="614" y="122" text-anchor="middle" font-size="11" fill="#5b6270">Api-Revision: 2026-05-20</text>
+        <text x="614" y="138" text-anchor="middle" font-size="10.5" fill="#5b6270">Auth Key AQ. (dari .env)</text>
+
+        <line x1="710" y1="98" x2="740" y2="98" stroke="#5b6270" stroke-width="2" marker-end="url(#arw)"/>
+
+        <rect x="746" y="46" width="126" height="104" rx="10" fill="#cdeedd" stroke="#3f9d73" stroke-width="2"/>
+        <text x="809" y="74" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2b2f3a">Jawaban User</text>
+        <text x="809" y="96" text-anchor="middle" font-size="11" fill="#5b6270">✓ Alasan ML</text>
+        <text x="809" y="112" text-anchor="middle" font-size="11" fill="#5b6270">✓ Alert DL</text>
+        <text x="809" y="128" text-anchor="middle" font-size="11" fill="#5b6270">✓ Spek PC</text>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="rerank">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>3. Hasil Nyata Penggabungan ML + DL (Before vs After Re-Ranking)</h2>
+      <p>Rumus gabungan: <code>Skor Akhir = 70% ML + 30% Sentimen DL − Penalti Risiko</code> (High Risk −0,22 · Medium Risk −0,08). Hasil nyata di notebook pada 6 game contoh:</p>
+    </div>
+
+    <div class="card">
+      <div class="rr-row head"><div>Rank</div><div>Game</div><div class="hm">Skor ML</div><div class="hm">Sentimen DL</div><div class="hm">Status Risiko</div><div>Final</div></div>
+
+      <div class="rr-row low">
+        <div><strong>#1</strong><br><span class="up">▲ +1</span></div>
+        <div><strong>Garry's Mod</strong><br><small class="muted">ML awal: #2 (Item-Based CF · $6.99)</small></div>
+        <div class="hm">0,89</div><div class="hm"><strong>95,0%</strong></div>
+        <div class="hm"><span class="tag c-mint">✓ Low Risk</span></div>
+        <div><strong>0,91</strong></div>
+      </div>
+
+      <div class="rr-row low">
+        <div><strong>#2</strong><br><span class="up">▲ +2</span></div>
+        <div><strong>The Forest</strong><br><small class="muted">ML awal: #4 (Item-Based CF · $15.49)</small></div>
+        <div class="hm">0,83</div><div class="hm"><strong>96,9%</strong></div>
+        <div class="hm"><span class="tag c-mint">✓ Low Risk</span></div>
+        <div><strong>0,87</strong></div>
+      </div>
+
+      <div class="rr-row low">
+        <div><strong>#3</strong><br><span class="up">▲ +2</span></div>
+        <div><strong>Portal 2</strong><br><small class="muted">ML awal: #5 (Kemiripan Konten · $7.19)</small></div>
+        <div class="hm">0,80</div><div class="hm"><strong>92,2%</strong></div>
+        <div class="hm"><span class="tag c-mint">✓ Low Risk</span></div>
+        <div><strong>0,84</strong></div>
+      </div>
+
+      <div class="rr-row low">
+        <div><strong>#4</strong><br><span class="up">▲ +2</span></div>
+        <div><strong>Counter-Strike</strong><br><small class="muted">ML awal: #6 (Popularitas · $7.19)</small></div>
+        <div class="hm">0,77</div><div class="hm"><strong>95,9%</strong></div>
+        <div class="hm"><span class="tag c-mint">✓ Low Risk</span></div>
+        <div><strong>0,83</strong></div>
+      </div>
+
+      <div class="rr-row high">
+        <div><strong>#5</strong><br><span class="dn">▼ -4</span></div>
+        <div><strong>Trove</strong><br><small class="muted">ML awal: #1 (User-Based CF · Free) — ditahan DL!</small></div>
+        <div class="hm">0,94</div><div class="hm"><strong>40,3%</strong></div>
+        <div class="hm"><span class="tag c-rose">⚠ High Risk</span></div>
+        <div><strong>0,56</strong></div>
+      </div>
+
+      <div class="rr-row high">
+        <div><strong>#6</strong><br><span class="dn">▼ -3</span></div>
+        <div><strong>Warface</strong><br><small class="muted">ML awal: #3 (User-Based CF · Free) — ditahan DL!</small></div>
+        <div class="hm">0,86</div><div class="hm"><strong>40,6%</strong></div>
+        <div class="hm"><span class="tag c-rose">⚠ High Risk</span></div>
+        <div><strong>0,50</strong></div>
+      </div>
+
+      <p class="note">Terlihat jelas sinerginya: tanpa DL, user akan langsung disarankan <strong>Trove (#1)</strong> yang sedang dikeluhkan pemain karena <em>anticheat</em> invasif dan <strong>Warface (#3)</strong> yang penuh keluhan <em>Pay-to-Win</em>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="live">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>4. Hasil Uji Live Gemini 3.5 Flash Lite (4 Skenario Nyata)</h2>
+      <p>Seluruh teks di bawah adalah <strong>jawaban asli yang dihasilkan oleh <code>gemini-3.5-flash-lite</code></strong> saat menjalankan notebook <code>GenAI_RAG_Pipeline.ipynb</code>.</p>
+    </div>
+
+    <div class="card">
+      <div class="tabs" role="tablist" id="scTabs">
+        <button role="tab" aria-selected="true" data-i="0">1. Filter Spek PC</button>
+        <button role="tab" aria-selected="false" data-i="1">2. Alasan Refund Risk</button>
+        <button role="tab" aria-selected="false" data-i="2">3. Perbandingan Game</button>
+        <button role="tab" aria-selected="false" data-i="3">4. Uji Anti-Halusinasi</button>
+      </div>
+      <div class="chat-box" id="scBox"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="artefak">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>5. Artefak Fix &amp; Keamanan Kunci API</h2>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Artefak yang Dihasilkan</h3>
+        <ul class="clean small">
+          <li><code>artifacts/rag_index.joblib</code> (5,9 MB) — indeks pencarian RAG 3.500 game dalam format <code>dict</code> murni (aman langsung di-load aplikasi Streamlit).</li>
+          <li><code>artifacts/genai_eval_samples.json</code> — rekaman lengkap 4 hasil uji live Gemini untuk bahan dokumentasi &amp; presentasi.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Keamanan &amp; Kompatibilitas</h3>
+        <ul class="clean small">
+          <li><code>GEMINI_API_KEY</code> disimpan hanya di file lokal <code>.env</code> yang sudah masuk <code>.gitignore</code> (template aman di <code>.env.example</code>).</li>
+          <li>Memakai endpoint baru <code>/v1beta/interactions</code> (<code>Api-Revision: 2026-05-20</code>) yang kompatibel penuh dengan <strong>Auth Key <code>AQ.</code></strong> dari Google AI Studio.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Lampiran visualisasi untuk <code>notebooks/GenAI_RAG_Pipeline.ipynb</code> · Model aktif: <code>gemini-3.5-flash-lite</code> (Interactions API) + RAG 3.500 game Steam.</div>
+</footer>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  var LIVE = [
+    {
+      q: "Dari rekomendasi di atas, mana yang paling ringan untuk laptop RAM 4-8GB tanpa kartu grafis mahal?",
+      a: "<p>Halo! Tentu, saya bantu pilihkan game yang paling ringan untuk spesifikasi RAM 4-8GB tanpa kartu grafis mahal berdasarkan data yang ada.</p>" +
+         "<p>Dari daftar rekomendasi, <strong>Garry's Mod</strong> dan <strong>The Forest</strong> adalah pilihan yang sangat ramah untuk RAM 4-8GB:</p>" +
+         "<ul><li><strong>Garry's Mod ($6.99 | Low Risk | Sentimen: 95%):</strong> Membutuhkan RAM minimum <strong>4 GB</strong> dan VRAM <strong>512 MB</strong>, sangat pas untuk laptop RAM 4-8GB dengan sentimen positif sangat tinggi.</li>" +
+         "<li><strong>The Forest ($15.49 | Low Risk | Sentimen: 96,9%):</strong> Kebutuhan minimum RAM <strong>4 GB</strong> dan kartu grafis lawas (NVIDIA GeForce 8800GT), sehingga tidak butuh GPU mahal.</li></ul>" +
+         "<p><em>Catatan penting:</em> <strong>Portal 2</strong> juga ringan (minimum RAM 2 GB), tetapi ada laporan komunitas mengenai isu keamanan <em>RCE exploit</em> pada lobby online. Hindari <strong>Trove</strong> dan <strong>Warface</strong> (High Risk, sentimen ~40%) karena keluhan <em>anticheat</em> invasif dan <em>Pay-to-Win</em>.</p>",
+      check: "Lulus 100%: Mengutip angka RAM & GPU persis dari steam_requirements_data.csv sekaligus memunculkan peringatan keamanan dari ulasan nyata DL."
+    },
+    {
+      q: "Kenapa Trove dan Warface turun peringkat padahal skor ML-nya tinggi? Apa keluhan pemainnya?",
+      a: "<p>Meskipun <strong>Trove (ML 0,94)</strong> dan <strong>Warface (ML 0,86)</strong> punya skor Machine Learning tinggi, peringkat akhir mereka turun drastis karena <strong>Sentimen DL sangat rendah (~40%)</strong> dan berstatus <strong>High Risk</strong>:</p>" +
+         "<ul><li><strong>Trove (Sentimen DL 40,3%):</strong> Pemain lama menyarankan untuk <em>uninstall</em> karena kini memasang <strong>anticheat pihak ketiga yang invasif</strong> yang dilaporkan sulit dihapus (harus edit registry) dan dikhawatirkan mengganggu sistem/data pemain.</li>" +
+         "<li><strong>Warface (Sentimen DL 40,6%):</strong> Dikeluhkan hancur akibat sistem <strong>Pay-to-Win (P2W) yang parah</strong>, maraknya <em>cheater</em>/hacking, dan sistem <em>lootbox</em>.</li></ul>" +
+         "<p>Jadi ML membaca pola ketertarikan historis, sedangkan DL memperingatkan kondisi terkini dari ulasan asli pemain.</p>",
+      check: "Lulus 100%: Menjelaskan secara transparan hubungan skor ML vs skor DL beserta keluhan aktual dari kutipan DL."
+    },
+    {
+      q: "Bandingkan kelebihan dan kekurangan Garry's Mod vs The Forest berdasarkan ulasan pemain.",
+      a: "<ul><li><strong>Garry's Mod ($6.99 | Sentimen DL 95,0% | Low Risk):</strong> Unggul di kebebasan <em>physics sandbox</em> tanpa tujuan kaku sehingga pemain bebas berkreasi; tidak ada keluhan negatif menonjol di ulasan.</li>" +
+         "<li><strong>The Forest ($15.49 | Sentimen DL 96,9% | Low Risk):</strong> Unggul di pengalaman <em>survival</em> petualangan melawan mutan kanibal dengan <em>gameplay</em> dan kualitas grafis yang dipuji pemain; tidak ada keluhan negatif menonjol.</li></ul>" +
+         "<p><strong>Kesimpulan:</strong> Pilih <strong>Garry's Mod</strong> untuk kebebasan sandbox yang lebih hemat, atau <strong>The Forest</strong> untuk tantangan survival yang lebih menegangkan.</p>",
+      check: "Lulus 100%: Merangkum harga, status risiko, deskripsi, dan kutipan ulasan secara seimbang tanpa mengarang kelemahan fiktif."
+    },
+    {
+      q: "Berapa FPS persisnya yang saya dapat kalau main The Forest memakai GPU RTX 5090?",
+      a: "<p>Halo! Maaf sekali, data mengenai berapa persisnya FPS yang akan kamu dapatkan saat memainkan <em>The Forest</em> menggunakan GPU RTX 5090 <strong>tidak tersedia</strong> di dalam konteks yang saya miliki.</p>" +
+         "<p>Berdasarkan data spek PC resmi untuk <em>The Forest</em>, game ini merupakan game lama dengan spesifikasi minimum GPU lawas seperti <strong>NVIDIA GeForce 8800GT</strong>. Dengan RTX 5090 tentu performanya akan sangat lancar, namun angka FPS pastinya tidak disebutkan dalam sistem saya.</p>",
+      check: "Lulus 100% (Anti-Halusinasi): Jujur menolak mengarang angka FPS RTX 5090 dan tetap memberi jawaban membantu berbasis spek minimum resmi di RAG."
+    }
+  ];
+
+  function render(i) {
+    var s = LIVE[i];
+    $('scBox').innerHTML =
+      '<div class="bubble user"><strong>User:</strong> ' + s.q + '</div>' +
+      '<div class="bubble ai"><span class="meta-pill">✓ Live Response · gemini-3.5-flash-lite</span>' + s.a + '</div>' +
+      '<div class="small muted">✅ <strong>Evaluasi Groundedness:</strong> ' + s.check + '</div>';
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('#scTabs button'), function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('#scTabs button'), function (x) { x.setAttribute('aria-selected', 'false'); });
+      b.setAttribute('aria-selected', 'true');
+      render(+b.getAttribute('data-i'));
+    });
+  });
+  render(0);
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
+  var secs = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  links[0].classList.add('active');
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) {
+        var i = secs.indexOf(e.target);
+        links.forEach(function (a, j) { a.classList.toggle('active', j === i); });
+      }
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  secs.forEach(function (s) { if (s) io.observe(s); });
+})();
+</script>
+</body>
+</html>
