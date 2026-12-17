@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alur &amp; Hasil Deep Learning: Analisis Sentimen Ulasan Steam</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfaf7; --alt: #f3f5fa; --card: #ffffff; --ink: #2b2f3a; --ink2: #5b6270; --line: #e6e4dd; --trackbg: #eeece6; --tick: #d8d5cc;
+    --blue: #cfe3f8;   --blue-d: #4f8ccb;
+    --mint: #cdeedd;   --mint-d: #3f9d73;
+    --peach: #fddcc8;  --peach-d: #db7a3f;
+    --lilac: #ddd5f6;  --lilac-d: #7b66c9;
+    --butter: #fbeab0; --butter-d: #c49a17;
+    --rose: #f8d3e1;   --rose-d: #cb5f92;
+    --gray: #e2e2e2;   --gray-d: #8a8a8a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 74px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1, h2, h3, h4 { line-height: 1.3; margin: 0; }
+  p { margin: 0 0 12px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86em; background: #f1efe9; padding: 1px 6px; border-radius: 5px; color: #3d3560; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+  .muted { color: var(--ink2); } .small { font-size: 14px; } .mt { margin-top: 16px; }
+  .note { font-size: 13px; color: var(--ink2); margin: 12px 0 0; }
+
+  .top { position: sticky; top: 0; z-index: 50; background: rgba(251,250,247,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; gap: 18px; height: 56px; }
+  .brand { font-weight: 700; white-space: nowrap; text-decoration: none; color: var(--ink); }
+  nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; justify-content: flex-end; }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; color: var(--ink2); white-space: nowrap; }
+  nav a:hover { background: var(--lilac); color: var(--ink); }
+  nav a.active { background: var(--ink); color: #fff; }
+  @media (max-width: 760px) { .brand { display: none; } nav { justify-content: flex-start; } }
+
+  .hero { padding: 54px 0 42px; background: #f2f1fc; border-bottom: 1px solid var(--line); }
+  .hero h1 { font-size: clamp(27px, 4.4vw, 39px); max-width: 780px; letter-spacing: -.01em; }
+  .hero .lead { font-size: 17.5px; color: var(--ink2); max-width: 680px; margin: 14px 0 26px; }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .stat { background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--lilac-d); border-radius: 10px; padding: 14px 16px; }
+  .stat.s-mint { border-top-color: var(--mint-d); }
+  .stat.s-blue { border-top-color: var(--blue-d); }
+  .stat.s-rose { border-top-color: var(--rose-d); }
+  .stat .num { font-size: 26px; font-weight: 700; line-height: 1.2; }
+  .stat .lbl { font-size: 13.5px; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+
+  section.band { padding: 56px 0; }
+  section.band:nth-of-type(even) { background: var(--alt); }
+  .sec-head { margin-bottom: 22px; max-width: 740px; }
+  h2 { font-size: clamp(22px, 3.3vw, 29px); }
+  .sec-head p { color: var(--ink2); margin-top: 8px; }
+  h3 { font-size: 17px; margin-bottom: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .g2x { grid-template-columns: repeat(2, 1fr); }
+  .g4 { grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); }
+  @media (max-width: 760px) { .g2x { grid-template-columns: 1fr; } }
+
+  .c-gray { background: var(--gray); border-color: var(--gray-d); }
+  .c-blue { background: var(--blue); border-color: var(--blue-d); }
+  .c-mint { background: var(--mint); border-color: var(--mint-d); }
+  .c-lilac { background: var(--lilac); border-color: var(--lilac-d); }
+  .c-peach { background: var(--peach); border-color: var(--peach-d); }
+  .c-rose { background: var(--rose); border-color: var(--rose-d); }
+  .c-butter { background: var(--butter); border-color: var(--butter-d); }
+
+  .pipe { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .node { position: relative; border-radius: 10px; padding: 14px 12px; border: 2px solid; }
+  .node .no { font-size: 12px; font-weight: 700; color: var(--ink2); }
+  .node h4 { font-size: 14.5px; margin: 2px 0 4px; }
+  .node p { font-size: 12.5px; color: var(--ink2); margin: 0; line-height: 1.45; }
+  .node:not(:last-child)::after { content: "\2192"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: var(--ink2); z-index: 2; font-weight: 700; }
+  @media (max-width: 900px) { .pipe { grid-template-columns: repeat(2, 1fr); } .node::after { display: none; } }
+  @media (max-width: 520px) { .pipe { grid-template-columns: 1fr; } }
+
+  .brow { display: grid; grid-template-columns: minmax(150px, 245px) 1fr; gap: 14px; align-items: center; padding: 5px 6px; border-radius: 8px; }
+  .brow:not(.scale):hover { background: #f5f4f0; }
+  .brow .nm { font-size: 13.5px; line-height: 1.3; }
+  .brow .nm small { display: block; color: var(--ink2); font-size: 11.5px; }
+  .stack .brow { grid-template-columns: 1fr; gap: 3px; }
+  .stack .brow.scale .nm { display: none; }
+  .mtr { position: relative; height: 28px; border-radius: 8px; background-color: var(--trackbg);
+    background-image: linear-gradient(90deg, transparent calc(25% - 1px), var(--tick) calc(25% - 1px) 25%, transparent 25% calc(50% - 1px), var(--tick) calc(50% - 1px) 50%, transparent 50% calc(75% - 1px), var(--tick) calc(75% - 1px) 75%, transparent 75%); }
+  .mfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; border: 2px solid; min-width: 6px; }
+  .mval { position: absolute; top: 50%; transform: translateY(-50%); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .bench-line { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 2.5px dashed #cb5f92; z-index: 3; }
+  .scale .sc { position: relative; height: 16px; font-size: 11px; color: var(--ink2); }
+  .scale .sc span { position: absolute; transform: translateX(-50%); top: 0; }
+  .scale .sc span:first-child { transform: none; } .scale .sc span:last-child { transform: translateX(-100%); }
+
+  .tabs { display: inline-flex; background: var(--trackbg); border-radius: 8px; padding: 3px; gap: 2px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { border: 0; background: transparent; font: inherit; font-size: 13.5px; padding: 6px 13px; border-radius: 6px; cursor: pointer; color: var(--ink2); }
+  .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); font-weight: 700; }
+  .explain { font-size: 14px; color: var(--ink2); margin-bottom: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--ink2); margin-bottom: 10px; }
+  .legend i { display: inline-block; width: 13px; height: 13px; border-radius: 4px; border: 2px solid; margin-right: 6px; vertical-align: -2px; }
+
+  .donut-wrap { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .split-bar { display: flex; height: 34px; border-radius: 8px; overflow: hidden; border: 2px solid var(--ink); font-size: 13px; font-weight: 700; margin: 10px 0 6px; }
+  .split-bar div { display: flex; align-items: center; justify-content: center; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 6px; margin-bottom: 8px; border: 1px solid; }
+  .live-card { border-radius: 10px; padding: 12px 14px; border: 1.5px solid; margin-bottom: 10px; font-size: 14px; }
+  .live-card:last-child { margin-bottom: 0; }
+
+  .call { border-radius: 12px; padding: 18px 20px; border: 2px solid; }
+  .call p:last-child { margin-bottom: 0; }
+  ul.clean { margin: 0; padding-left: 20px; } ul.clean li { margin-bottom: 7px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 8px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink2); font-size: 12px; text-transform: uppercase; background: #f7f6f2; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .tw { overflow-x: auto; }
+  footer { background: #2b2f3a; color: #cfd3dc; padding: 26px 0; font-size: 14px; }
+  @media print { .top { display: none; } .card, .hero { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <a class="brand" href="#ringkasan">Alur Deep Learning · Sentimen Steam</a>
+    <nav id="nav" aria-label="Menu halaman">
+      <a href="#ringkasan">Ringkasan</a>
+      <a href="#alur">Alur</a>
+      <a href="#data">Data &amp; EDA</a>
+      <a href="#model">5 Model</a>
+      <a href="#hasil">Hasil vs Benchmark</a>
+      <a href="#risiko">Deteksi Risiko</a>
+      <a href="#artefak">Artefak</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero" id="ringkasan">
+  <div class="wrap">
+    <h1>Alur &amp; hasil Deep Learning: analisis sentimen ulasan game Steam</h1>
+    <p class="lead">Rangkuman visual dari notebook <em>DL_Sentiment_Pipeline.ipynb</em>: bagaimana ulasan nyata pemain Steam dibersihkan, dipakai melatih 4 model Deep Learning, diuji terhadap benchmark publik, hingga mendeteksi game berisiko (<em>Refund-Risk Guard</em>).</p>
+    <div class="stats">
+      <div class="stat s-blue"><div class="num">11.791 → 10.733</div><div class="lbl">ulasan nyata dari <strong>346 game</strong> Steam Community (bersih tanpa duplikat)</div></div>
+      <div class="stat s-mint"><div class="num">88,88%</div><div class="lbl">akurasi Test model DL pemenang (melampaui benchmark publik 84,0%)</div></div>
+      <div class="stat"><div class="num">0,8115</div><div class="lbl">skor keseimbangan Macro-F1 (melampaui benchmark publik 0,780)</div></div>
+      <div class="stat s-rose"><div class="num">39 High Risk</div><div class="lbl">game terdeteksi berisiko tinggi + 54 Medium Risk + 253 Low Risk</div></div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="alur">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>1. Alur kerja di notebook (6 tahap)</h2>
+      <p>Notebook disusun berurutan dari atas ke bawah (1 cell = 1 langkah kecil) agar mudah dibaca oleh seluruh anggota tim.</p>
+    </div>
+    <div class="pipe">
+      <div class="node c-blue"><span class="no">Tahap 1</span><h4>Muat Data Nyata</h4><p>11.791 ulasan asli hasil scraping Steam Community</p></div>
+      <div class="node c-mint"><span class="no">Tahap 2</span><h4>Eksplorasi (EDA)</h4><p>Cek ketimpangan kelas, panjang kata, &amp; game berisiko</p></div>
+      <div class="node c-butter"><span class="no">Tahap 3</span><h4>Bersihkan &amp; Bagi</h4><p>Hapus BBCode/link, buang duplikat, split 70/15/15</p></div>
+      <div class="node c-lilac"><span class="no">Tahap 4</span><h4>Latih 5 Model</h4><p>1 pembanding klasik + 4 model Deep Learning Keras</p></div>
+      <div class="node c-peach"><span class="no">Tahap 5</span><h4>Uji vs Benchmark</h4><p>Threshold di Val, ukur jujur di Test, pilih pemenang</p></div>
+      <div class="node c-rose"><span class="no">Tahap 6</span><h4>Nilai 346 Game</h4><p>Deteksi <em>Refund Risk</em>, ambil kutipan, &amp; simpan artefak</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="data">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>2. Data nyata &amp; temuan EDA</h2>
+      <p>Data diambil dari halaman publik Steam Community lintas 5 filter (<em>Top Rated, Trend Year, Most Recent, Trend Month, Trend Week</em>).</p>
+    </div>
+    <div class="grid g2x">
+      <div class="card">
+        <h3>Ketimpangan kelas (Positif vs Negatif)</h3>
+        <div class="donut-wrap">
+          <svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="21,4 persen negatif dan 78,6 persen positif">
+            <circle cx="75" cy="75" r="56" fill="none" stroke="#cdeedd" stroke-width="26"/>
+            <circle id="imbalArc" cx="75" cy="75" r="56" fill="none" stroke="#f29cb8" stroke-width="26" stroke-dasharray="0 352" transform="rotate(-90 75 75)"/>
+            <text x="75" y="72" text-anchor="middle" font-size="24" font-weight="700" fill="#2b2f3a">21,4%</text>
+            <text x="75" y="92" text-anchor="middle" font-size="11" fill="#5b6270">negatif</text>
+          </svg>
+          <div class="small" style="flex:1;min-width:190px;">
+            <p>Dari <strong>10.733 ulasan bersih</strong>, ada <strong>8.436 positif (78,6%)</strong> dan <strong>2.297 negatif (21,4%)</strong>.</p>
+            <p class="muted" style="margin:0">Karena ulasan negatif lebih sedikit, kita memberi <strong>bobot kelas lebih besar pada negatif (1,53 vs 0,80)</strong> agar model tidak malas menebak positif terus.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Pembersihan teks &amp; pembagian data</h3>
+        <ul class="clean small">
+          <li><strong>Hapus BBCode &amp; link:</strong> tag seperti <code>[b]</code>, <code>[h1]</code>, <code>[url]</code>, dan URL dibersihkan.</li>
+          <li><strong>Buang teks sangat pendek &amp; kembar:</strong> ulasan &lt; 20 karakter huruf/angka dan duplikat dibuang (11.791 → <strong>10.733</strong>) agar tidak ada soal ujian yang bocor.</li>
+          <li><strong>Panjang ulasan:</strong> median <strong>37 kata</strong>, 75% di bawah <strong>126 kata</strong> → batas baca model sekuensial disetel di <strong>160 kata</strong>.</li>
+        </ul>
+        <div class="split-bar">
+          <div class="c-blue" style="width:70%;">Belajar (7.513)</div>
+          <div class="c-butter" style="width:15%;">Val (1.610)</div>
+          <div class="c-mint" style="width:15%;">Test (1.610)</div>
+        </div>
+        <p class="note">Ketiga bagian menjaga proporsi 78,6% positif / 21,4% negatif secara identik (<em>stratified split</em>).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="model">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>3. Lima model yang dicoba satu per satu</h2>
+      <p>Semua model dilatih di data yang sama persis. Batas keputusan (<em>threshold</em>) dicari hanya di Validation, lalu diuji jujur di Test.</p>
+    </div>
+    <div class="grid g4">
+      <div class="card">
+        <span class="tag c-blue">DL 1 · Tercepat</span>
+        <h3>Multi-Scale 1D-CNN</h3>
+        <p class="small muted">Memindai kalimat dengan jendela 3 kata dan 5 kata sekaligus untuk menangkap frasa kunci seperti <em>"crash on startup"</em>.</p>
+        <p class="small" style="margin:0"><strong>Hasil:</strong> Acc 84,8% · F1 0,793 · <strong>9,9 ms</strong></p>
+      </div>
+      <div class="card">
+        <span class="tag c-lilac">DL 2 · Sekuensial</span>
+        <h3>Bidirectional LSTM</h3>
+        <p class="small muted">Membaca kalimat dari depan ke belakang sekaligus sebaliknya agar menangkap perubahan arah kalimat &amp; negasi.</p>
+        <p class="small" style="margin:0"><strong>Hasil:</strong> Acc 86,5% · F1 0,791 · 34,1 ms</p>
+      </div>
+      <div class="card">
+        <span class="tag c-peach">DL 3 · Attention</span>
+        <h3>BiGRU + Self-Attention</h3>
+        <p class="small muted">Menggabungkan urutan BiGRU dengan perhatian (<em>Multi-Head Attention</em>) bergaya Transformer untuk menyorot kata kunci.</p>
+        <p class="small" style="margin:0"><strong>Hasil:</strong> Acc 86,7% · F1 0,805 · 70,7 ms</p>
+      </div>
+      <div class="card" style="border:2px solid var(--mint-d);">
+        <span class="tag c-mint">DL 4 · PEMENANG ★</span>
+        <h3>Deep Residual NN (TF-IDF)</h3>
+        <p class="small muted">Jaringan saraf dalam dengan <em>skip connection</em> &amp; <code>BatchNorm</code> di atas 20.000 frasa 1–2 kata TF-IDF langsung di dalam Keras.</p>
+        <p class="small" style="margin:0"><strong>Hasil:</strong> Acc <strong>88,9%</strong> · F1 <strong>0,812</strong> · <strong>10,2 ms</strong></p>
+      </div>
+    </div>
+    <p class="note">Selain 4 model DL di atas, kita juga menyertakan <strong>TF-IDF + Logistic Regression</strong> sebagai pembanding klasik (Non-DL) agar terlihat jelas kekuatan representasi bigram pada teks ulasan Steam.</p>
+  </div>
+</section>
+
+<section class="band" id="hasil">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>4. Perbandingan hasil pada Data Test vs Benchmark Publik</h2>
+      <p>Seluruh 4 model Deep Learning berhasil melampaui referensi benchmark publik Steam Reviews (garis putus-putus merah muda).</p>
+    </div>
+
+    <div class="card">
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" aria-selected="true" data-m="acc">Accuracy (%)</button>
+        <button role="tab" aria-selected="false" data-m="f1">Macro-F1 (Keseimbangan)</button>
+        <button role="tab" aria-selected="false" data-m="auc">ROC-AUC</button>
+        <button role="tab" aria-selected="false" data-m="rec">Recall Negatif (%)</button>
+        <button role="tab" aria-selected="false" data-m="lat">Kecepatan (ms / 100 ulasan)</button>
+      </div>
+      <div class="explain" id="explain"></div>
+      <div class="legend">
+        <span><i class="c-gray"></i>Pembanding Non-DL</span>
+        <span><i class="c-blue"></i>Kandidat DL lainnya</span>
+        <span><i class="c-mint"></i>Model DL Pemenang (Terpilih)</span>
+      </div>
+      <div id="chMain"></div>
+
+      <div class="tw mt">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th><th>Jenis</th><th class="n">Val F1</th><th class="n">Test Acc</th><th class="n">Test Macro-F1</th><th class="n">ROC-AUC</th><th class="n">Neg-Recall</th><th class="n">Latensi</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="note">Referensi benchmark publik: <strong>TF-IDF + LR ~82,0% Acc</strong> dan <strong>Vanilla LSTM ~84,0% Acc / 0,780 Macro-F1</strong> (Kaggle <code>andrewmvd/steam-reviews</code> &amp; literatur sentimen ulasan game).</p>
+    </div>
+
+    <div class="call c-mint mt" style="border-color:var(--mint-d);">
+      <h3>Mengapa <code>Deep Residual NN (TF-IDF Bigram)</code> dipilih sebagai model produksi?</h3>
+      <p class="small">Model ini memenangkan <strong>Validation Macro-F1 tertinggi di antara semua DL (0,8092)</strong>, menghasilkan <strong>Test Accuracy 88,88%</strong> (+4,88% di atas benchmark publik), <strong>Macro-F1 0,8115</strong>, <strong>ROC-AUC 0,9066</strong>, dan kecepatannya <strong>10,2 ms per 100 ulasan</strong> (hampir 7× lebih cepat dari BiGRU+Attention dan 3× lebih cepat dari BiLSTM).</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="risiko">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>5. Penerapan pada 346 Game &amp; Uji Live Ulasan Baru</h2>
+      <p>Model pemenang dipakai menilai seluruh 10.733 ulasan bersih untuk mengklasifikasikan risiko setiap game dan mengambil 3 kutipan pro/kontra bagi GenAI RAG.</p>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>Top 6 Game Berisiko Tinggi (Terdeteksi Model DL)</h3>
+        <p class="small muted">Skor sentimen DL turun drastis dibandingkan rating historis di <code>steam.csv</code> (<em>sentiment drift</em> tajam).</p>
+        <div class="tw">
+          <table>
+            <thead><tr><th>Game</th><th class="n">Ulasan</th><th class="n">Historis</th><th class="n">Skor DL</th><th class="n">Drift</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Stronghold Kingdoms</strong></td><td class="n">27</td><td class="n">65,2%</td><td class="n" style="color:#b91c1c;font-weight:700;">33,0%</td><td class="n">-32,2%</td></tr>
+              <tr><td><strong>ArcheAge</strong></td><td class="n">23</td><td class="n">51,3%</td><td class="n" style="color:#b91c1c;font-weight:700;">35,0%</td><td class="n">-16,3%</td></tr>
+              <tr><td><strong>Neverwinter</strong></td><td class="n">33</td><td class="n">77,8%</td><td class="n" style="color:#b91c1c;font-weight:700;">35,8%</td><td class="n">-42,0%</td></tr>
+              <tr><td><strong>Anno 2070™</strong></td><td class="n">28</td><td class="n">60,5%</td><td class="n" style="color:#b91c1c;font-weight:700;">39,5%</td><td class="n">-21,1%</td></tr>
+              <tr><td><strong>Trove</strong></td><td class="n">33</td><td class="n">77,8%</td><td class="n" style="color:#b91c1c;font-weight:700;">40,3%</td><td class="n">-37,5%</td></tr>
+              <tr><td><strong>Warface</strong></td><td class="n">25</td><td class="n">69,5%</td><td class="n" style="color:#b91c1c;font-weight:700;">40,6%</td><td class="n">-28,9%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Total dari 346 game: <strong>253 Low Risk</strong>, <strong>54 Medium Risk</strong>, dan <strong>39 High Risk</strong>.</p>
+      </div>
+
+      <div class="card">
+        <h3>Hasil Uji Live Model Tersimpan (<code>.keras</code>)</h3>
+        <p class="small muted">3 contoh ulasan baru yang ditebak langsung setelah file model dimuat ulang (threshold = 0,75):</p>
+        <div class="live-card c-mint">
+          <strong>POSITIF · skor 0,986</strong><br>
+          <span class="small">"Masterpiece co-op puzzle game! Great humor, smooth performance, and endless replayability."</span>
+        </div>
+        <div class="live-card c-rose">
+          <strong>NEGATIF · skor 0,574 (&lt; 0,75)</strong><br>
+          <span class="small">"Used to love this game for 200 hours, but the latest update broke the servers and added awful pay-to-win microtransactions."</span>
+        </div>
+        <div class="live-card c-rose">
+          <strong>NEGATIF · skor 0,084</strong><br>
+          <span class="small">"Crashes on startup every single time after the patch. Completely unplayable right now, requesting a refund."</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="artefak">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>6. Artefak Fix yang Dihasilkan Notebook Ini</h2>
+      <p>Seluruh hasil training disimpan rapi di folder <code>artifacts/</code> agar langsung dipakai oleh notebook GenAI RAG dan aplikasi akhir tanpa perlu melatih ulang.</p>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>File Output Utama</h3>
+        <ul class="clean small">
+          <li><code>artifacts/dl_sentiment_model.keras</code> — model pemenang (<em>self-contained</em>, kamus kata sudah menyatu di dalam file).</li>
+          <li><code>artifacts/game_sentiment_summary.parquet</code> — skor sentimen, <em>drift</em>, status <em>Refund Risk</em>, serta 3 kutipan positif &amp; negatif untuk 346 game.</li>
+          <li><code>artifacts/dl_evaluation.json</code> — tabel perbandingan 5 model + sitasi benchmark publik.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Keterhubungan ke Tahap Berikutnya</h3>
+        <p class="small muted">Output <code>game_sentiment_summary.parquet</code> langsung menjadi input utama bagi notebook berikutnya (<code>GenAI_RAG_Pipeline.ipynb</code>) untuk:</p>
+        <ul class="clean small">
+          <li>Mengubah peringkat kandidat rekomendasi ML (<em>Sentiment-Aware Re-Ranking</em>).</li>
+          <li>Menjadi kutipan keluhan nyata bagi <strong>Gemini 3.5 Flash Lite (RAG)</strong> saat menjawab pertanyaan user.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Lampiran visualisasi untuk <code>notebooks/DL_Sentiment_Pipeline.ipynb</code> · Data nyata: 11.791 ulasan dari 346 game Steam Community (seed 42).</div>
+</footer>
+
+<script>
+(function () {
+  var fmt = function (n) { return String(n).replace('.', ','); };
+  var $ = function (id) { return document.getElementById(id); };
+
+  $('imbalArc').setAttribute('stroke-dasharray', (0.214 * 352) + ' 352');
+
+  var MODELS = [
+    { name: 'Deep Residual NN (TF-IDF Bigram)', note: 'Deep Learning · PEMENANG', type: 'Deep Learning', val_f1: 0.8092, acc: 88.88, f1: 81.15, auc: 90.66, rec: 57.97, lat: 10.23, cls: 'c-mint' },
+    { name: 'TF-IDF + Logistic Regression',     note: 'Pembanding Non-DL',        type: 'Classical NLP', val_f1: 0.8348, acc: 89.19, f1: 83.23, auc: 92.82, rec: 68.99, lat: 0.01,  cls: 'c-gray' },
+    { name: 'BiGRU + Multi-Head Attention',     note: 'Deep Learning',            type: 'Deep Learning', val_f1: 0.8009, acc: 86.71, f1: 80.51, auc: 90.14, rec: 70.72, lat: 70.66, cls: 'c-blue' },
+    { name: 'Bidirectional LSTM (BiLSTM)',      note: 'Deep Learning',            type: 'Deep Learning', val_f1: 0.8091, acc: 86.46, f1: 79.09, auc: 89.09, rec: 63.19, lat: 34.09, cls: 'c-blue' },
+    { name: 'Multi-Scale 1D-CNN (TextCNN)',     note: 'Deep Learning',            type: 'Deep Learning', val_f1: 0.7857, acc: 84.78, f1: 79.26, auc: 90.12, rec: 77.39, lat: 9.90,  cls: 'c-blue' }
+  ];
+
+  var METRICS = {
+    acc: { max: 100, bench: 84.0, scale: ['0%', '25%', '50%', '75%', '100%'], asc: false,
+      f: function (m) { return m.acc; }, lab: function (m) { return fmt(m.acc.toFixed(2)) + '%'; },
+      ex: '<b>Accuracy (%):</b> persentase ulasan yang ditebak benar pada Test Set (1.610 ulasan). Garis putus-putus = benchmark publik Vanilla LSTM (84,0%).' },
+    f1:  { max: 100, bench: 78.0, scale: ['0,00', '0,25', '0,50', '0,75', '1,00'], asc: false,
+      f: function (m) { return m.f1; }, lab: function (m) { return fmt((m.f1 / 100).toFixed(4)); },
+      ex: '<b>Macro-F1:</b> rata-rata keseimbangan akurasi positif dan negatif (penting karena data 79/21). Garis putus-putus = benchmark publik (0,780).' },
+    auc: { max: 100, bench: null, scale: ['0,00', '0,25', '0,50', '0,75', '1,00'], asc: false,
+      f: function (m) { return m.auc; }, lab: function (m) { return fmt((m.auc / 100).toFixed(4)); },
+      ex: '<b>ROC-AUC:</b> kemampuan model memisahkan ulasan positif vs negatif di semua ambang batas (makin dekat 1,00 makin baik).' },
+    rec: { max: 100, bench: null, scale: ['0%', '25%', '50%', '75%', '100%'], asc: false,
+      f: function (m) { return m.rec; }, lab: function (m) { return fmt(m.rec.toFixed(1)) + '%'; },
+      ex: '<b>Recall Kelas Negatif:</b> persentase keluhan negatif asli yang berhasil ditangkap oleh model.' },
+    lat: { max: 80, bench: null, scale: ['0 ms', '20 ms', '40 ms', '60 ms', '80 ms'], asc: true,
+      f: function (m) { return m.lat; }, lab: function (m) { return fmt(m.lat.toFixed(2)) + ' ms'; },
+      ex: '<b>Kecepatan Inferensi:</b> waktu untuk menilai 100 ulasan (<b>makin pendek bar, makin cepat</b> saat dipakai aplikasi).' }
+  };
+
+  function draw(key) {
+    var M = METRICS[key];
+    $('explain').innerHTML = M.ex;
+    var host = $('chMain'); host.innerHTML = '';
+    var sr = document.createElement('div'); sr.className = 'brow scale';
+    sr.innerHTML = '<div class="nm"></div><div class="sc">' + M.scale.map(function (t, i) { return '<span style="left:' + (i * 25) + '%">' + t + '</span>'; }).join('') + '</div>';
+    host.appendChild(sr);
+
+    var sorted = MODELS.slice().sort(function (a, b) { return M.asc ? (M.f(a) - M.f(b)) : (M.f(b) - M.f(a)); });
+    sorted.forEach(function (m) {
+      var v = M.f(m), w = Math.min(v / M.max * 100, 100);
+      var d = document.createElement('div'); d.className = 'brow';
+      d.innerHTML = '<div class="nm">' + m.name + '<small>' + m.note + '</small></div>' +
+        '<div class="mtr"><div class="mfill ' + m.cls + '" style="width:' + w + '%"></div></div>';
+      var mtr = d.querySelector('.mtr');
+      if (M.bench !== null) {
+        var bl = document.createElement('div'); bl.className = 'bench-line'; bl.style.left = (M.bench / M.max * 100) + '%';
+        mtr.appendChild(bl);
+      }
+      var val = document.createElement('span'); val.className = 'mval'; val.textContent = M.lab(m);
+      if (w >= 24) { val.style.right = 'calc(' + (100 - w) + '% + 10px)'; }
+      else { val.style.left = 'calc(' + w + '% + 8px)'; }
+      mtr.appendChild(val);
+      host.appendChild(d);
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (x) { x.setAttribute('aria-selected', 'false'); });
+      b.setAttribute('aria-selected', 'true');
+      draw(b.getAttribute('data-m'));
+    });
+  });
+  draw('acc');
+
+  MODELS.forEach(function (m) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td><strong>' + m.name + '</strong></td><td>' + m.type + '</td><td class="n">' + fmt(m.val_f1.toFixed(4)) +
+      '</td><td class="n">' + fmt(m.acc.toFixed(2)) + '%</td><td class="n">' + fmt((m.f1 / 100).toFixed(4)) +
+      '</td><td class="n">' + fmt((m.auc / 100).toFixed(4)) + '</td><td class="n">' + fmt(m.rec.toFixed(1)) +
+      '%</td><td class="n">' + fmt(m.lat.toFixed(2)) + ' ms</td>';
+    $('tbody').appendChild(tr);
+  });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
+  var secs = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  links[0].classList.add('active');
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) {
+        var i = secs.indexOf(e.target);
+        links.forEach(function (a, j) { a.classList.toggle('active', j === i); });
+      }
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  secs.forEach(function (s) { if (s) io.observe(s); });
+})();
+</script>
+</body>
+</html>
