@@ -1,6 +1,7 @@
 *.zip
 # Kredensial: jangan pernah di-commit
 kaggle.json
+.env
 
 # Lingkungan Python
 .venv/

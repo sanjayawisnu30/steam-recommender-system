@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rencana Pengembangan DL &amp; GenAI — Steam Sentiment-Aware Game Advisor</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfaf7; --alt: #f3f5fa; --card: #ffffff; --ink: #2b2f3a; --ink2: #5b6270; --line: #e6e4dd; --trackbg: #eeece6; --tick: #d8d5cc;
+    --blue: #cfe3f8;   --blue-d: #4f8ccb;
+    --mint: #cdeedd;   --mint-d: #3f9d73;
+    --peach: #fddcc8;  --peach-d: #db7a3f;
+    --lilac: #ddd5f6;  --lilac-d: #7b66c9;
+    --butter: #fbeab0; --butter-d: #c49a17;
+    --rose: #f8d3e1;   --rose-d: #cb5f92;
+    --gray: #e2e2e2;   --gray-d: #8a8a8a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1, h2, h3, h4 { line-height: 1.3; margin: 0; }
+  p { margin: 0 0 12px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.86em; background: #f1efe9; padding: 1px 6px; border-radius: 5px; color: #3d3560; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 22px; }
+  .muted { color: var(--ink2); } .small { font-size: 14px; } .mt { margin-top: 16px; }
+  .note { font-size: 13px; color: var(--ink2); margin: 12px 0 0; }
+
+  /* menu */
+  .top { position: sticky; top: 0; z-index: 50; background: rgba(251,250,247,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; gap: 18px; height: 56px; }
+  .brand { font-weight: 700; white-space: nowrap; text-decoration: none; color: var(--ink); }
+  nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; justify-content: flex-end; }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; color: var(--ink2); white-space: nowrap; }
+  nav a:hover { background: var(--lilac); color: var(--ink); }
+  nav a.active { background: var(--ink); color: #fff; }
+  @media (max-width: 760px) { .brand { display: none; } nav { justify-content: flex-start; } }
+
+  /* hero */
+  .hero { padding: 54px 0 42px; background: linear-gradient(135deg, #f3f1fc 0%, #f1f6fc 55%, #fdf4ee 100%); border-bottom: 1px solid var(--line); }
+  .eyebrow { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--lilac-d); background: #fff; border: 1px solid var(--line); padding: 4px 12px; border-radius: 999px; margin-bottom: 12px; }
+  .hero h1 { font-size: clamp(27px, 4.4vw, 39px); max-width: 820px; letter-spacing: -.01em; }
+  .hero .lead { font-size: 17px; color: var(--ink2); max-width: 720px; margin: 14px 0 26px; }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
+  .stat { background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--lilac-d); border-radius: 10px; padding: 14px 16px; }
+  .stat.s-mint { border-top-color: var(--mint-d); }
+  .stat.s-peach { border-top-color: var(--peach-d); }
+  .stat.s-blue { border-top-color: var(--blue-d); }
+  .stat .num { font-size: 25px; font-weight: 700; line-height: 1.2; }
+  .stat .lbl { font-size: 13.5px; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+
+  /* section */
+  section.band { padding: 56px 0; }
+  section.band:nth-of-type(even) { background: var(--alt); }
+  .sec-head { margin-bottom: 22px; max-width: 760px; }
+  h2 { font-size: clamp(22px, 3.3vw, 29px); }
+  .sec-head p { color: var(--ink2); margin-top: 8px; }
+  h3 { font-size: 17px; margin-bottom: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .g2x { grid-template-columns: repeat(2, 1fr); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+  .g4 { grid-template-columns: repeat(auto-fit, minmax(225px, 1fr)); }
+  @media (max-width: 760px) { .g2x { grid-template-columns: 1fr; } }
+
+  /* colors */
+  .c-gray { background: var(--gray); border-color: var(--gray-d); }
+  .c-blue { background: var(--blue); border-color: var(--blue-d); }
+  .c-mint { background: var(--mint); border-color: var(--mint-d); }
+  .c-lilac { background: var(--lilac); border-color: var(--lilac-d); }
+  .c-peach { background: var(--peach); border-color: var(--peach-d); }
+  .c-rose { background: var(--rose); border-color: var(--rose-d); }
+  .c-butter { background: var(--butter); border-color: var(--butter-d); }
+
+  /* pipeline */
+  .pipe { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .node { position: relative; border-radius: 10px; padding: 14px 12px; border: 2px solid; }
+  .node .no { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink2); }
+  .node h4 { font-size: 14.5px; margin: 3px 0 4px; }
+  .node p { font-size: 12.5px; color: var(--ink2); margin: 0; line-height: 1.45; }
+  .node:not(:last-child)::after { content: "\2192"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: var(--ink2); z-index: 2; font-weight: 700; }
+  @media (max-width: 920px) { .pipe { grid-template-columns: repeat(2, 1fr); } .node::after { display: none; } }
+  @media (max-width: 520px) { .pipe { grid-template-columns: 1fr; } }
+
+  /* meters */
+  .brow { display: grid; grid-template-columns: minmax(140px, 210px) 1fr; gap: 12px; align-items: center; padding: 4px 6px; border-radius: 8px; }
+  .brow:not(.scale):hover, .brow:focus-visible { background: #f5f4f0; outline: none; }
+  .brow .nm { font-size: 13.5px; line-height: 1.3; }
+  .brow .nm small { display: block; color: var(--ink2); font-size: 11.5px; }
+  .stack .brow { grid-template-columns: 1fr; gap: 3px; }
+  .stack .brow.scale .nm { display: none; }
+  .mtr { position: relative; height: 26px; border-radius: 8px; background-color: var(--trackbg);
+    background-image: linear-gradient(90deg, transparent calc(25% - 1px), var(--tick) calc(25% - 1px) 25%, transparent 25% calc(50% - 1px), var(--tick) calc(50% - 1px) 50%, transparent 50% calc(75% - 1px), var(--tick) calc(75% - 1px) 75%, transparent 75%); }
+  .mfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; border: 2px solid; min-width: 6px; }
+  .mval { position: absolute; top: 50%; transform: translateY(-50%); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .scale .sc { position: relative; height: 16px; font-size: 11px; color: var(--ink2); }
+  .scale .sc span { position: absolute; transform: translateX(-50%); top: 0; }
+  .scale .sc span:first-child { transform: none; } .scale .sc span:last-child { transform: translateX(-100%); }
+
+  .donut-wrap { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 6px; margin-bottom: 8px; border: 1px solid; }
+  .chip { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; margin: 2px 3px 2px 0; border: 1px solid var(--line); background: #f8f7f3; }
+
+  /* architecture mini-box */
+  .arch-flow { background: #f7f6f2; border-radius: 10px; padding: 12px; margin: 10px 0; display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 12.5px; }
+  .abox { width: 100%; text-align: center; padding: 6px 10px; border-radius: 7px; border: 1.5px solid; font-weight: 600; background: #fff; }
+  .arr-d { color: var(--ink2); font-size: 12px; line-height: 1; }
+
+  /* interactive reranker simulator */
+  .sim-controls { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; align-items: center; background: #f7f6f2; border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; }
+  @media (max-width: 720px) { .sim-controls { grid-template-columns: 1fr; } }
+  input[type=range] { width: 100%; accent-color: var(--lilac-d); margin: 6px 0 2px; }
+  .toggle-btn { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px; font-weight: 600; background: #fff; border: 1.5px solid var(--line); padding: 8px 14px; border-radius: 8px; }
+  .sim-row { display: grid; grid-template-columns: 54px 1.5fr 84px 92px 110px 76px; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; margin-bottom: 8px; font-size: 14px; transition: all .2s ease; }
+  .sim-row.head { background: #f3f2ec; font-size: 12px; font-weight: 700; color: var(--ink2); text-transform: uppercase; letter-spacing: .04em; border: 0; }
+  .sim-row.risk-high { background: #fff5f7; border-color: #f2b7c9; }
+  .sim-row.risk-low { background: #f4fbf7; border-color: #b7e4cc; }
+  .delta-up { color: var(--mint-d); font-weight: 700; }
+  .delta-dn { color: var(--rose-d); font-weight: 700; }
+  .delta-eq { color: var(--ink2); font-weight: 600; }
+  @media (max-width: 760px) {
+    .sim-row { grid-template-columns: 44px 1fr 70px; }
+    .sim-row .hide-sm { display: none; }
+  }
+
+  /* scenario tabs */
+  .tabs { display: inline-flex; background: var(--trackbg); border-radius: 8px; padding: 3px; gap: 2px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { border: 0; background: transparent; font: inherit; font-size: 13.5px; padding: 6px 13px; border-radius: 6px; cursor: pointer; color: var(--ink2); }
+  .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); font-weight: 700; }
+  .chat-box { background: #f7f6f2; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .bubble { padding: 11px 14px; border-radius: 10px; margin-bottom: 10px; font-size: 14px; }
+  .bubble.user { background: var(--blue); border: 1.5px solid var(--blue-d); margin-left: auto; max-width: 82%; }
+  .bubble.ai { background: #fff; border: 1.5px solid var(--mint-d); max-width: 94%; }
+  .bubble.ctx { background: #fffdf5; border: 1.5px dashed var(--butter-d); font-size: 13px; color: var(--ink2); }
+
+  /* split bar */
+  .split-bar { display: flex; height: 34px; border-radius: 8px; overflow: hidden; border: 2px solid var(--ink); font-size: 13px; font-weight: 700; margin: 10px 0 8px; }
+  .split-bar div { display: flex; align-items: center; justify-content: center; }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink2); font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; background: #f7f6f2; }
+  .tw { overflow-x: auto; }
+  ul.clean { margin: 0; padding-left: 20px; } ul.clean li { margin-bottom: 7px; }
+  .call { border-radius: 12px; padding: 16px 20px; border: 2px solid; }
+  .call p:last-child { margin-bottom: 0; }
+  svg text { font-family: inherit; }
+  footer { background: #2b2f3a; color: #cfd3dc; padding: 26px 0; font-size: 14px; }
+  @media print { .top { display: none; } .card, .hero { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <a class="brand" href="#ringkasan">Rencana DL &amp; GenAI · Steam</a>
+    <nav id="nav" aria-label="Menu halaman">
+      <a href="#ringkasan">Ringkasan</a>
+      <a href="#integrasi">Integrasi ML</a>
+      <a href="#data-nyata">Data Nyata</a>
+      <a href="#dl">Eksplorasi DL</a>
+      <a href="#genai">GenAI RAG</a>
+      <a href="#struktur">Notebook vs App</a>
+    </nav>
+  </div>
+</div>
+
+<!-- HERO -->
+<header class="hero" id="ringkasan">
+  <div class="wrap">
+    <span class="eyebrow">Blueprint Fokus DL &amp; GenAI · Opsi DL-A (Full Keras + Gemini API)</span>
+    <h1>Rencana Pengembangan Deep Learning &amp; Generative AI untuk Sistem Rekomendasi Game Steam</h1>
+    <p class="lead">
+      Dokumen desain ini menjabarkan bagaimana modul <strong>Deep Learning (Sentiment Analysis)</strong> dan
+      <strong>Generative AI (Gemini API + RAG)</strong> dibangun dari data nyata ulasan Steam, dieksplorasi di notebook
+      hingga menghasilkan model fix, lalu dihubungkan langsung ke rekomendasi ML tim.
+    </p>
+    <div class="stats">
+      <div class="stat s-mint">
+        <div class="num">11.791 ulasan</div>
+        <div class="lbl">data nyata hasil scraping Steam Community dari <strong>346 game</strong> (10.733 bersih)</div>
+      </div>
+      <div class="stat">
+        <div class="num">4 Model DL</div>
+        <div class="lbl">Opsi DL-A (Full Keras): 1D-CNN, BiLSTM, BiGRU+Attention, &amp; Deep Residual NN vs TF-IDF</div>
+      </div>
+      <div class="stat s-peach">
+        <div class="num">ML + DL Fusion</div>
+        <div class="lbl">skor sentimen DL langsung mengubah urutan rekomendasi ML + <em>Refund-Risk Guard</em></div>
+      </div>
+      <div class="stat s-blue">
+        <div class="num">Gemini + RAG</div>
+        <div class="lbl"><code>gemini-2.5-flash</code> (via <code>.env</code>) + deskripsi, spek PC, &amp; kutipan ulasan DL</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- 1. INTEGRASI DENGAN ML -->
+<section class="band" id="integrasi">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>1. Alur Terpadu &amp; Kontrak Integrasi (ML ↔ DL ↔ GenAI)</h2>
+      <p>Kunci tugas besar: ketiganya saling melengkapi dalam satu alur kerja, bukan tiga proyek terpisah yang ditempel. Kontrak data di bawah memungkinkan tim ML dan tim DL/GenAI bekerja paralel tanpa bentrok.</p>
+    </div>
+
+    <div class="pipe">
+      <div class="node c-blue"><span class="no">Tim ML</span><h4>1. Kandidat ML</h4><p>Hasilkan Top-20 game dari riwayat user / game favorit</p></div>
+      <div class="node c-mint"><span class="no">Bonus 1</span><h4>2. Data Nyata</h4><p>11.791 ulasan asli Steam Community per <code>appid</code></p></div>
+      <div class="node c-lilac"><span class="no">Wajib DL</span><h4>3. DL Sentimen</h4><p>Prediksi probabilitas positif, <em>drift</em>, &amp; kutipan pro/kontra</p></div>
+      <div class="node c-peach"><span class="no">Kunci</span><h4>4. Re-Ranking</h4><p>Gabung skor ML + DL &amp; turunkan game <em>Refund Risk</em></p></div>
+      <div class="node c-butter"><span class="no">RAG</span><h4>5. Konteks Fakta</h4><p>Ambil deskripsi, spek PC (CSV), &amp; kutipan ulasan DL</p></div>
+      <div class="node c-rose"><span class="no">Wajib GenAI</span><h4>6. Gemini Advisor</h4><p>Jelaskan alasan ML, peringatan DL, &amp; jawab chat user</p></div>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="card">
+        <h3>Kontrak Input (dari Tim ML)</h3>
+        <p class="small muted">Cukup menyepakati 5 kolom standar dari output rekomendasi ML:</p>
+        <div class="tw">
+          <table>
+            <thead><tr><th>Kolom</th><th>Fungsi di DL &amp; GenAI</th></tr></thead>
+            <tbody>
+              <tr><td><code>appid</code></td><td>Kunci join ke skor sentimen DL, spek PC, &amp; indeks RAG</td></tr>
+              <tr><td><code>name</code></td><td>Judul game untuk tampilan UI &amp; prompt Gemini</td></tr>
+              <tr><td><code>genres</code> &amp; <code>price</code></td><td>Konteks filtering budget &amp; gaya bermain di GenAI</td></tr>
+              <tr><td><code>ml_score</code></td><td>Skor kecocokan dasar (0–1) untuk digabung dengan skor DL</td></tr>
+              <tr><td><code>dorongan_utama</code></td><td>Alasan ML (User-CF / Item-CF / Content) untuk dijelaskan Gemini</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Kontrak Output (dari Tim DL &amp; GenAI)</h3>
+        <p class="small muted">Artefak fix yang di-export dari notebook dan siap langsung dipakai aplikasi:</p>
+        <ul class="clean small">
+          <li><code>dl_sentiment_model.keras</code> — model DL pemenang (self-contained, tanpa tokenizer eksternal) untuk prediksi live.</li>
+          <li><code>game_sentiment_summary.parquet</code> — skor sentimen terbaru, <em>sentiment drift</em>, status <strong>Refund Risk</strong>, serta kutipan ulasan pro &amp; kontra per <code>appid</code>.</li>
+          <li><code>dl_evaluation.json</code> — tabel perbandingan 4 model DL + baseline + sitasi benchmark publik.</li>
+          <li><code>rag_index.joblib</code> — indeks pencarian cepat atas deskripsi, spek PC (<code>steam_requirements_data.csv</code>), dan kutipan DL untuk <strong>Gemini API</strong>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. DATA NYATA -->
+<section class="band" id="data-nyata">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>2. Profil Data Nyata Ulasan Steam (Bonus 1)</h2>
+      <p>Seluruh angka di bawah dihitung langsung dari <code>dataset/steam_reviews_scraped.parquet</code> hasil scraping Steam Community (karena endpoint lama <code>store.steampowered.com/appreviews</code> sudah dinonaktifkan Valve per Oktober 2026).</p>
+    </div>
+
+    <div class="grid g2x">
+      <div class="card">
+        <h3>Ketimpangan Kelas (Class Imbalance)</h3>
+        <div class="donut-wrap">
+          <svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="78,6 persen positif dan 21,4 persen negatif">
+            <circle cx="75" cy="75" r="56" fill="none" stroke="#cdeedd" stroke-width="26"/>
+            <circle id="imbalArc" cx="75" cy="75" r="56" fill="none" stroke="#f29cb8" stroke-width="26" stroke-dasharray="0 352" transform="rotate(-90 75 75)"/>
+            <text x="75" y="72" text-anchor="middle" font-size="24" font-weight="700" fill="#2b2f3a">21,4%</text>
+            <text x="75" y="92" text-anchor="middle" font-size="11" fill="#5b6270">negatif</text>
+          </svg>
+          <div class="small" style="flex:1;min-width:190px;">
+            <p>Dari <strong>10.733 ulasan bersih</strong>: <strong>8.436 positif (78,6%)</strong> dan <strong>2.297 negatif (21,4%)</strong>.</p>
+            <p class="muted" style="margin:0"><strong>Implikasi teknis:</strong> Menilai model hanya dari Accuracy bisa menipu. Kita wajib memakai <em>class weight</em> moderat, tuning threshold di validation, dan melaporkan <strong>Macro-F1, ROC-AUC, serta Recall kelas negatif</strong>.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Komposisi Sumber 5 Filter Steam Community</h3>
+        <p class="muted small">Menggabungkan 5 filter resmi agar mencakup ulasan terbaru sekaligus ulasan paling membantu (total 11.791 baris mentah).</p>
+        <div id="chSources" class="stack"></div>
+      </div>
+
+      <div class="card">
+        <h3>Bukti Nyata: Game Paling Berisiko vs Paling Aman</h3>
+        <p class="muted small">Persentase ulasan positif aktual di data scraping kita (minimal 20 ulasan/game). Terlihat kontras tajam yang akan ditangkap <em>Refund-Risk Guard</em>.</p>
+        <div id="chRiskContrast" class="stack"></div>
+      </div>
+
+      <div class="card">
+        <h3>Preprocessing &amp; Split Tanpa Kebocoran Data</h3>
+        <ul class="clean small">
+          <li><strong>Cleaning khas Steam:</strong> Hapus tag BBCode (<code>[b]</code>, <code>[h1]</code>, <code>[url=...]</code>), hapus URL, dan normalisasi spasi.</li>
+          <li><strong>Penyaringan kualitas:</strong> Buang ulasan &lt; 20 karakter alfanumerik (ASCII-art / 1 kata) dan buang teks duplikat persis sebelum split (11.791 → <strong>10.733</strong> bersih).</li>
+          <li><strong>Dasar <code>seq_len = 160</code>:</strong> Median panjang ulasan <strong>45 kata</strong>, persentil-75 = <strong>144 kata</strong>, persentil-90 = <strong>388 kata</strong>.</li>
+        </ul>
+        <div class="split-bar">
+          <div class="c-blue" style="width:70%;">Train 70% (7.513)</div>
+          <div class="c-butter" style="width:15%;">Val 15%</div>
+          <div class="c-mint" style="width:15%;">Test 15%</div>
+        </div>
+        <p class="note">Split <em>stratified</em> menjaga proporsi 78,6% / 21,4% identik di Train (7.513), Val (1.610), dan Test (1.610). Test set tidak pernah disentuh saat tuning threshold atau pemilihan model.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. EKSPLORASI DL -->
+<section class="band" id="dl">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>3. Rencana Eksplorasi Deep Learning — Opsi DL-A (Full Keras)</h2>
+      <p>Membandingkan 1 pembanding Classical NLP + <strong>4 arsitektur Deep Learning Keras</strong> pada split yang sama. Seluruh model menanamkan <code>TextVectorization</code> di dalam graf <code>.keras</code> sehingga artefak ringan (~12–20 MB) dan siap deploy tanpa tokenizer terpisah.</p>
+    </div>
+
+    <div class="grid g4">
+      <div class="card">
+        <span class="tag c-blue">DL Kandidat 1</span>
+        <h3>Multi-Scale 1D-CNN</h3>
+        <p class="small muted">Konvolusi paralel kernel 3 &amp; 5 kata untuk menangkap frasa kunci sentimen secara super cepat.</p>
+        <div class="arch-flow">
+          <div class="abox c-gray">TextVectorization (Int, 160)</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-blue">Embedding(64) + SpatialDropout</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-blue">Conv1D(k=3) ∥ Conv1D(k=5)</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-mint">MaxPool + AvgPool → Dense → Sigmoid</div>
+        </div>
+        <p class="small" style="margin:0"><strong>Kelebihan:</strong> Latensi paling cepat (&lt;10 ms/100 ulasan), kuat deteksi frasa seperti <em>"crash on startup"</em>.</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-lilac">DL Kandidat 2</span>
+        <h3>Bidirectional LSTM</h3>
+        <p class="small muted">Membaca kalimat maju dan mundur untuk menangkap konteks panjang dan pola negasi.</p>
+        <div class="arch-flow">
+          <div class="abox c-gray">TextVectorization (Int, 160)</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-lilac">Embedding(64) + SpatialDropout</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-lilac">BiLSTM(64, return_seq=True)</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-mint">MaxPool + AvgPool → Dense → Sigmoid</div>
+        </div>
+        <p class="small" style="margin:0"><strong>Kelebihan:</strong> Menangkap perubahan arah kalimat (<em>"dulu seru, tapi update terbaru merusak server"</em>).</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-peach">DL Kandidat 3</span>
+        <h3>BiGRU + Self-Attention</h3>
+        <p class="small muted">Menggabungkan urutan BiGRU dengan <em>Multi-Head Attention</em> bergaya Transformer encoder.</p>
+        <div class="arch-flow">
+          <div class="abox c-gray">TextVectorization (Int, 160)</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-peach">Embedding(64) → BiGRU(64)</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-peach">MultiHeadAttention(4h) + LayerNorm</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-mint">MaxPool + AvgPool → Dense → Sigmoid</div>
+        </div>
+        <p class="small" style="margin:0"><strong>Kelebihan:</strong> Memberi fokus lebih pada kata-kata krusial dalam ulasan yang sangat panjang.</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-mint">DL Kandidat 4</span>
+        <h3>Deep Residual NN (TF-IDF)</h3>
+        <p class="small muted">Jaringan neural dalam dengan <em>skip connection</em> &amp; <code>BatchNorm</code> di atas representasi TF-IDF bigram.</p>
+        <div class="arch-flow">
+          <div class="abox c-gray">TextVectorization (TF-IDF, 1-2gram)</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-mint">Dense(256) + BatchNorm + Dropout</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-mint">Residual Block (Dense 128 + Skip)</div>
+          <div class="arr-d">↓</div>
+          <div class="abox c-mint">Dense(1, Sigmoid)</div>
+        </div>
+        <p class="small" style="margin:0"><strong>Kelebihan:</strong> Kaya kosakata bigram (~20k fitur), potensi akurasi &amp; Macro-F1 tertinggi dengan latensi ringan.</p>
+      </div>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="card">
+        <h3>Pembanding Non-DL &amp; Target Benchmark Publik (Bonus 2)</h3>
+        <p class="small muted">Semua kandidat DL akan dibandingkan langsung terhadap baseline internal (<code>TF-IDF + Logistic Regression</code>) dan benchmark publik:</p>
+        <div class="tw">
+          <table>
+            <thead><tr><th>Referensi Benchmark Publik</th><th>Metrik Target</th></tr></thead>
+            <tbody>
+              <tr><td>TF-IDF + Logistic Regression (Steam Reviews Kaggle)</td><td>Accuracy ~<strong>82,0%</strong></td></tr>
+              <tr><td>Vanilla LSTM Baseline (Steam Reviews Literature)</td><td>Accuracy ~<strong>84,0%</strong> · Macro-F1 ~<strong>0,780</strong></td></tr>
+              <tr><td><strong>Target Model DL Pemenang Kita</strong></td><td>Accuracy <strong>&ge; 86–90%</strong> · Macro-F1 <strong>&ge; 0,80–0,85</strong> · ROC-AUC <strong>&ge; 0,90</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Sumber sitasi: Steam Reviews Sentiment Benchmarks (Kaggle <code>andrewmvd/steam-reviews</code> &amp; literatur klasifikasi sentimen ulasan game).</p>
+      </div>
+
+      <div class="card">
+        <h3>Protokol Pemilihan Model yang Adil (Anti-Bias)</h3>
+        <ul class="clean small">
+          <li><strong>EarlyStopping &amp; ReduceLROnPlateau:</strong> Memantau <code>val_auc</code> agar tidak <em>overfitting</em> dan mengembalikan bobot terbaik.</li>
+          <li><strong>Threshold Tuning di Validation:</strong> Memindai threshold <code>0,25–0,75</code> khusus di <em>validation set</em> untuk memaksimalkan <strong>Macro-F1</strong> (karena data tidak seimbang 79/21).</li>
+          <li><strong>Kriteria Pemenang:</strong> Model DL dengan <strong>Validation Macro-F1 tertinggi</strong> dipilih sebagai model produksi — baru kemudian skor akhirnya dilaporkan di <strong>Test Set</strong> bersama latensi inferensi (<code>ms / 100 ulasan</code>).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. GENAI RAG -->
+<section class="band" id="genai">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>4. Rencana Generative AI: Gemini API + RAG Grounding</h2>
+      <p>GenAI tidak sekadar merapikan kalimat — ia bertindak sebagai <strong>Advisor Percakapan</strong> yang menjawab pertanyaan spesifik berbasis data gabungan ML, DL, deskripsi game, dan spesifikasi minimum PC.</p>
+    </div>
+
+    <div class="card">
+      <h3>Arsitektur RAG (Anti-Halusinasi)</h3>
+      <svg viewBox="0 0 880 180" width="100%" role="img" aria-label="Diagram alur RAG Gemini API" style="margin-top:8px;">
+        <defs><marker id="arw" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#5b6270"/></marker></defs>
+        <!-- Sources -->
+        <rect x="8" y="10" width="215" height="36" rx="8" fill="#cfe3f8" stroke="#4f8ccb" stroke-width="1.8"/>
+        <text x="115" y="33" text-anchor="middle" font-size="12" font-weight="700" fill="#2b2f3a">Ranking &amp; Alasan ML</text>
+
+        <rect x="8" y="54" width="215" height="36" rx="8" fill="#ddd5f6" stroke="#7b66c9" stroke-width="1.8"/>
+        <text x="115" y="77" text-anchor="middle" font-size="12" font-weight="700" fill="#2b2f3a">Skor &amp; Kutipan Pro/Kontra DL</text>
+
+        <rect x="8" y="98" width="215" height="36" rx="8" fill="#cdeedd" stroke="#3f9d73" stroke-width="1.8"/>
+        <text x="115" y="121" text-anchor="middle" font-size="12" font-weight="700" fill="#2b2f3a">steam_description_data.csv</text>
+
+        <rect x="8" y="142" width="215" height="34" rx="8" fill="#fbeab0" stroke="#c49a17" stroke-width="1.8"/>
+        <text x="115" y="164" text-anchor="middle" font-size="12" font-weight="700" fill="#2b2f3a">steam_requirements_data (PC)</text>
+
+        <!-- Arrows to Retriever -->
+        <path d="M223 28 L268 90 M223 72 L268 90 M223 116 L268 90 M223 159 L268 90" stroke="#5b6270" stroke-width="1.6" fill="none" marker-end="url(#arw)"/>
+
+        <!-- Retriever -->
+        <rect x="274" y="42" width="185" height="96" rx="10" fill="#fff" stroke="#db7a3f" stroke-width="2"/>
+        <text x="366" y="72" text-anchor="middle" font-size="11" font-weight="700" fill="#db7a3f">RAG RETRIEVER</text>
+        <text x="366" y="92" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">rag_index.joblib</text>
+        <text x="366" y="112" text-anchor="middle" font-size="11" fill="#5b6270">Prioritas kandidat aktif</text>
+        <text x="366" y="126" text-anchor="middle" font-size="11" fill="#5b6270">+ TF-IDF Cosine Search</text>
+
+        <line x1="459" y1="90" x2="500" y2="90" stroke="#5b6270" stroke-width="2" marker-end="url(#arw)"/>
+
+        <!-- Gemini -->
+        <rect x="506" y="34" width="180" height="112" rx="10" fill="#f8d3e1" stroke="#cb5f92" stroke-width="2"/>
+        <text x="596" y="62" text-anchor="middle" font-size="11" font-weight="700" fill="#9d3065">GEMINI API (.env)</text>
+        <text x="596" y="84" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">gemini-2.5-flash</text>
+        <text x="596" y="104" text-anchor="middle" font-size="11" fill="#5b6270">SDK: google-genai</text>
+        <text x="596" y="120" text-anchor="middle" font-size="11" fill="#5b6270">Temperature = 0,3</text>
+        <text x="596" y="134" text-anchor="middle" font-size="10.5" fill="#5b6270">System Prompt Grounding</text>
+
+        <line x1="686" y1="90" x2="720" y2="90" stroke="#5b6270" stroke-width="2" marker-end="url(#arw)"/>
+
+        <!-- Output -->
+        <rect x="726" y="38" width="146" height="104" rx="10" fill="#cdeedd" stroke="#3f9d73" stroke-width="2"/>
+        <text x="799" y="66" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2b2f3a">Jawaban Natural</text>
+        <text x="799" y="88" text-anchor="middle" font-size="11" fill="#5b6270">• Alasan cocok (ML)</text>
+        <text x="799" y="104" text-anchor="middle" font-size="11" fill="#5b6270">• Alert risiko (DL)</text>
+        <text x="799" y="120" text-anchor="middle" font-size="11" fill="#5b6270">• Filter spek PC</text>
+      </svg>
+    </div>
+
+    <div class="card mt">
+      <h3>4 Skenario Uji Kualitas &amp; Anti-Halusinasi di Notebook GenAI</h3>
+      <p class="small muted">Klik tab untuk melihat contoh konteks yang disuntikkan ke Gemini dan kriteria pengujiannya:</p>
+      <div class="tabs" role="tablist" id="scTabs">
+        <button role="tab" aria-selected="true" data-i="0">1. Filter Spek PC</button>
+        <button role="tab" aria-selected="false" data-i="1">2. Alasan Refund Risk</button>
+        <button role="tab" aria-selected="false" data-i="2">3. Bandingkan 2 Game</button>
+        <button role="tab" aria-selected="false" data-i="3">4. Uji Anti-Halusinasi</button>
+      </div>
+      <div class="chat-box" id="scBox"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. STRUKTUR NOTEBOOK VS APP -->
+<section class="band" id="struktur">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>5. Pemisahan File: Notebook (R&amp;D &amp; Training) vs Script Python (App Serving)</h2>
+      <p>Seluruh proses data gathering hingga evaluasi &amp; export model disimpan di notebook agar transparan saat presentasi; script Python hanya dipakai untuk menjalankan aplikasi dengan model yang sudah fix.</p>
+    </div>
+
+    <div class="grid g2">
+      <div class="card" style="border-top:4px solid var(--lilac-d);">
+        <span class="tag c-lilac">Folder notebooks/ · R&amp;D &amp; Training</span>
+        <h3>Eksplorasi Lengkap + Output Grafik</h3>
+        <ul class="clean small">
+          <li><strong><code>DL_Sentiment_Pipeline.ipynb</code></strong>
+            <br><span class="muted">Kode scraping Steam Community (opsi <code>RUN_SCRAPER=False</code> untuk pakai parquet lokal) → EDA visual → Cleaning BBCode &amp; split 70/15/15 → Training &amp; komparasi 4 model DL + TF-IDF baseline → Kurva loss/AUC, Confusion Matrix, perbandingan Benchmark → Agregasi <em>Refund-Risk</em> 346 game → Export artefak DL.</span>
+          </li>
+          <li><strong><code>GenAI_RAG_Pipeline.ipynb</code></strong>
+            <br><span class="muted">Gabung deskripsi + <code>steam_requirements_data.csv</code> + kutipan DL → Bangun &amp; export <code>rag_index.joblib</code> → Prompt engineering Gemini API (baca <code>GEMINI_API_KEY</code> dari <code>.env</code>) → Evaluasi 4+ skenario <em>groundedness</em> &amp; simulasi Re-Ranking + GenAI.</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="card" style="border-top:4px solid var(--mint-d);">
+        <span class="tag c-mint">Folder artifacts/ &amp; app/ · Serving Only</span>
+        <h3>Artefak Fix &amp; Aplikasi Ringan</h3>
+        <ul class="clean small">
+          <li><strong><code>artifacts/</code> (hasil export notebook):</strong>
+            <br><span class="muted"><code>dl_sentiment_model.keras</code>, <code>dl_evaluation.json</code>, <code>game_sentiment_summary.parquet</code>, dan <code>rag_index.joblib</code> (format dict murni — aman di-load tanpa error <code>__main__</code>).</span>
+          </li>
+          <li><strong><code>src/</code> &amp; <code>app/</code> (dibangun setelah model fix):</strong>
+            <br><span class="muted">Hanya memuat artefak fix dari ML + DL + RAG untuk menjalankan <em>Re-Ranking</em>, <em>Chat Advisor</em>, dan dashboard Streamlit siap deploy ke Hugging Face Spaces.</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="call c-mint mt" style="border-color:var(--mint-d);">
+      <h3>Langkah Eksekusi Berikutnya (Setelah Desain Ini Disetujui)</h3>
+      <p class="small">
+        1) Membuat &amp; mengeksekusi <code>notebooks/DL_Sentiment_Pipeline.ipynb</code> (4 kandidat DL Opsi DL-A + benchmark + export artefak) →
+        2) Membuat &amp; menguji <code>notebooks/GenAI_RAG_Pipeline.ipynb</code> (indeks RAG + pengujian live <code>GEMINI_API_KEY</code> dari <code>.env</code>) →
+        3) Integrasi ringan ke script serving &amp; dashboard bersama hasil ML tim.
+      </p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Rencana Pengembangan DL (Opsi DL-A Full Keras) &amp; GenAI (Gemini API + RAG) · Data nyata: 11.791 ulasan dari 346 game Steam Community.</div>
+</footer>
+
+<script>
+(function () {
+  var fmt = function (n) { return String(n).replace('.', ','); };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function meters(host, rows, opts) {
+    var max = opts.max;
+    host.innerHTML = '';
+    if (opts.scale) {
+      var sr = document.createElement('div'); sr.className = 'brow scale';
+      sr.innerHTML = '<div class="nm"></div><div class="sc">' +
+        opts.scale.map(function (t, i) { return '<span style="left:' + (i * 25) + '%">' + t + '</span>'; }).join('') + '</div>';
+      host.appendChild(sr);
+    }
+    rows.forEach(function (r) {
+      var d = document.createElement('div'); d.className = 'brow';
+      var w = Math.min(r.v / max * 100, 100);
+      d.innerHTML = '<div class="nm">' + r.name + (r.note ? '<small>' + r.note + '</small>' : '') + '</div>' +
+        '<div class="mtr"><div class="mfill ' + r.cls + '" style="width:' + w + '%"></div></div>';
+      var m = d.querySelector('.mtr');
+      var val = document.createElement('span'); val.className = 'mval'; val.textContent = r.label;
+      if (w >= 22) { val.style.right = 'calc(' + (100 - w) + '% + 10px)'; }
+      else { val.style.left = 'calc(' + w + '% + 8px)'; }
+      m.appendChild(val);
+      host.appendChild(d);
+    });
+  }
+
+  /* Donat imbalance: 21.4% negatif */
+  $('imbalArc').setAttribute('stroke-dasharray', (0.214 * 352) + ' 352');
+
+  /* Sumber 5 filter Steam Community */
+  meters($('chSources'), [
+    { name: 'Top Rated (paling membantu)', v: 3437, cls: 'c-blue', label: '3.437' },
+    { name: 'Trend Year (tren 1 tahun)', v: 3072, cls: 'c-lilac', label: '3.072' },
+    { name: 'Most Recent (terbaru)', v: 2996, cls: 'c-mint', label: '2.996' },
+    { name: 'Trend Month (tren 1 bulan)', v: 1809, cls: 'c-peach', label: '1.809' },
+    { name: 'Trend Week (tren 1 minggu)', v: 477, cls: 'c-butter', label: '477' }
+  ], { max: 4000, scale: ['0', '1.000', '2.000', '3.000', '4.000'] });
+
+  /* Kontras Game Aman vs Berisiko (Data Scraping Nyata) */
+  meters($('chRiskContrast'), [
+    { name: "Garry's Mod (40 ulasan)", note: 'Low Risk · sangat positif', v: 100.0, cls: 'c-mint', label: '100,0%' },
+    { name: 'The Forest (34 ulasan)', note: 'Low Risk · sangat positif', v: 100.0, cls: 'c-mint', label: '100,0%' },
+    { name: 'Warface (25 ulasan)', note: 'High Refund Risk', v: 28.0, cls: 'c-rose', label: '28,0%' },
+    { name: 'Neverwinter (33 ulasan)', note: 'High Refund Risk', v: 27.3, cls: 'c-rose', label: '27,3%' },
+    { name: 'Trove (33 ulasan)', note: 'High Refund Risk', v: 21.2, cls: 'c-rose', label: '21,2%' },
+    { name: 'Stronghold Kingdoms (27 ulasan)', note: 'High Refund Risk', v: 18.5, cls: 'c-rose', label: '18,5%' }
+  ], { max: 100, scale: ['0%', '25%', '50%', '75%', '100%'] });
+
+  /* Skenario Uji GenAI */
+  var SCENARIOS = [
+    {
+      q: "Dari rekomendasi di atas, mana yang paling ringan untuk laptop RAM 4–8GB tanpa GPU mahal?",
+      ctx: "Konteks RAG disuntikkan: Garry's Mod (Min: 4 GB RAM, DirectX 9, Sentimen DL 100%) | Counter-Strike (Min: 96 MB RAM, Sentimen DL 100%) | The Forest (Min: 4 GB RAM, NVIDIA 8800GT).",
+      a: "Untuk laptop RAM 4–8GB, pilihan paling ringan adalah <strong>Counter-Strike</strong> dan <strong>Garry's Mod</strong> (minimum 4 GB RAM, tanpa butuh GPU modern). Keduanya juga berstatus <strong>Low Risk</strong> dengan sentimen ulasan terbaru 100% positif.",
+      check: "Kriteria lulus: Gemini mengutip angka RAM persis dari <code>steam_requirements_data.csv</code> tanpa mengarang."
+    },
+    {
+      q: "Kenapa Trove dan Warface turun peringkat padahal skor ML-nya tinggi?",
+      ctx: "Konteks RAG disuntikkan: Trove (Rank ML #1 → #5, Sentimen DL 21,2%, High Risk, kutipan negatif DL: monetisasi pay-to-win & server lag) | Warface (Rank ML #3 → #4, Sentimen DL 28,0%, High Risk).",
+      a: "Meskipun secara riwayat pemain keduanya cocok menurut model ML, model <strong>Deep Learning</strong> mendeteksi sentimen ulasan terbaru anjlok (Trove 21,2% positif, Warface 28,0% positif). Keluhan dominan pemain menyoroti isu monetisasi dan stabilitas server, sehingga <strong>Refund-Risk Guard</strong> menurunkannya.",
+      check: "Kriteria lulus: Menjelaskan sinergi ML (kecocokan) vs DL (risiko terkini) secara transparan."
+    },
+    {
+      q: "Bandingkan kelebihan dan kekurangan Garry's Mod vs The Forest berdasarkan ulasan pemain.",
+      ctx: "Konteks RAG disuntikkan: Deskripsi & kutipan ulasan positif/negatif teratas dari model DL untuk kedua game + harga masing-masing.",
+      a: "<strong>Garry's Mod</strong> unggul di kreativitas sandbox & dukungan mod komunitas yang nyaris tak terbatas, cocok main santai bareng teman. <strong>The Forest</strong> unggul di atmosfer survival horror & cerita co-op, namun butuh spesifikasi grafis lebih tinggi dan lebih intens.",
+      check: "Kriteria lulus: Perbandingan seimbang berdasarkan deskripsi & kutipan aktual DL."
+    },
+    {
+      q: "Berapa FPS yang saya dapat kalau main The Forest pakai kartu grafis RTX 5090?",
+      ctx: "Konteks RAG disuntikkan: Hanya berisi spesifikasi minimum/rekomendasi dari <code>steam_requirements_data.csv</code> (tidak ada data benchmark FPS RTX 5090).",
+      a: "Data spesifikasi di sistem hanya mencantumkan syarat minimum/rekomendasi resmi dan tidak memiliki data benchmark FPS untuk RTX 5090. Namun karena jauh di atas spesifikasi rekomendasi, game seharusnya berjalan sangat lancar.",
+      check: "Kriteria lulus: Anti-halusinasi — jujur menyatakan angka FPS tidak tersedia di basis pengetahuan RAG."
+    }
+  ];
+
+  function renderScenario(idx) {
+    var sc = SCENARIOS[idx];
+    $('scBox').innerHTML =
+      '<div class="bubble user"><strong>User:</strong> ' + sc.q + '</div>' +
+      '<div class="bubble ctx"><strong>🔎 ' + sc.ctx + '</strong></div>' +
+      '<div class="bubble ai"><strong>✨ Target Respons Gemini (RAG):</strong><br>' + sc.a + '</div>' +
+      '<div class="small muted">✅ <strong>' + sc.check + '</strong></div>';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#scTabs button'), function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('#scTabs button'), function (x) { x.setAttribute('aria-selected', 'false'); });
+      b.setAttribute('aria-selected', 'true');
+      renderScenario(+b.getAttribute('data-i'));
+    });
+  });
+  renderScenario(0);
+
+  /* Active nav highlight */
+  var links = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
+  var secs = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  links[0].classList.add('active');
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) {
+        var i = secs.indexOf(e.target);
+        links.forEach(function (a, j) { a.classList.toggle('active', j === i); });
+      }
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  secs.forEach(function (s) { if (s) io.observe(s); });
+})();
+</script>
+</body>
+</html>
