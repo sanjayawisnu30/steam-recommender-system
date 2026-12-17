@@ -8,7 +8,7 @@ matplotlib
 seaborn
 
 # Machine Learning & Recommender System
-scikit-learn
+scikit-learn>=1.1    # BisectingKMeans (eksperimen clustering) butuh >= 1.1
 joblib
 
 # Dataset Download (opsional jika dataset belum ada)
