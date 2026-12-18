@@ -67,6 +67,15 @@ def main():
         pg = AppTest.from_file(str(f), default_timeout=120).run()
         check(f"halaman {f.name} tampil tanpa galat", not pg.exception, str(errors(pg)))
 
+    # 8. Tanya Jawab (GenAI dimatikan -> tanpa panggilan jaringan)
+    qa = AppTest.from_file(str(ROOT / "pages" / "5_Tanya_Jawab.py"), default_timeout=120).run()
+    qa.radio[0].set_value("Seluruh katalog").run()
+    qa.toggle[0].set_value(False).run()
+    qa.chat_input[0].set_value("Game horor yang bisa dimainkan sendiri").run()
+    chat = qa.session_state["chat"]
+    check("Tanya Jawab katalog (tanpa GenAI): 1 jawaban dari data, tanpa galat",
+          not qa.exception and len(chat) == 1 and chat[0]["r"]["sumber"] == "fallback" and len(chat[0]["r"]["game_konteks"]) == 5, str(errors(qa)))
+
     ok = all(RESULTS)
     print(f"\n{sum(RESULTS)}/{len(RESULTS)} lolos" + ("  -> SEMUA OK" if ok else "  -> ADA YANG GAGAL"))
     sys.exit(0 if ok else 1)

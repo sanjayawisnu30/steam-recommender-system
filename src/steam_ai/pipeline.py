@@ -13,9 +13,9 @@ import time
 
 import joblib
 
-from .genai import DiskCache, GeminiClient, artifact_version, summarize
+from .genai import DiskCache, GeminiClient, answer, artifact_version, summarize
 from .paths import ART_DIR
-from .rag import RagIndex
+from .rag import RagIndex, expand_query
 from .recommender import Recommender  # noqa: F401  (diperlukan joblib untuk memuat objek)
 from .rerank import rerank
 from .sentiment import SentimentStore
@@ -108,3 +108,41 @@ class Pipeline:
             "sumber_ringkasan": ringkas["sumber"], "model": ringkas["model"],
             "peringatan": peringatan, "detik": round(time.time() - t0, 2),
         }
+
+    # ------------------------------------------------------------------ Tanya Jawab
+    def info_game(self, appid: int) -> dict:
+        """Data satu game untuk konteks Tanya Jawab (tanpa peringkat): dari indeks RAG, atau katalog recommender."""
+        aid = int(appid)
+        s = self.store.get(aid)
+        ctx = self.rag.context(aid, s["quotes_pos"] or None, s["quotes_neg"] or None)
+        if self.rag.has(aid):
+            d = self.rag.docs.iloc[self.rag.pos[aid]]
+            name, genres, price = d["name"], d["genres"], float(d["price"])
+        else:
+            it = self._items.loc[aid]
+            name, genres, price = it["name"], it["genres"], float(it["price"])
+            ctx = ctx or self.rag.fallback_context(it.get("short_description", ""), it.get("steamspy_tags", ""))
+        return {"appid": aid, "name": str(name), "genres": str(genres), "price": price,
+                "refund_risk": s["refund_risk"], "n_recent_reviews": s["n_recent_reviews"],
+                "dl_sentiment_score": float(s["dl_sentiment_score"]), "sumber_sentimen": s["sumber"], **ctx}
+
+    def ask_question(self, question: str, kartu: list[dict] | None = None, k: int = 5, use_llm: bool = True,
+                     profil: str | None = None) -> dict:
+        """Jawab satu pertanyaan.
+
+        kartu diberikan -> cakupan "rekomendasi saya" (hanya game itu yang boleh dibahas).
+        kartu None      -> cakupan "seluruh katalog": top-k hasil pencarian RAG untuk pertanyaan.
+        """
+        t0 = time.time()
+        if kartu:
+            games = kartu
+            cakupan = "rekomendasi"
+        else:
+            hit = self.rag.search(question, k)
+            games = [self.info_game(a) for a in hit["appid"]]
+            cakupan = "katalog"
+        res = answer(question, games, self.client if use_llm else None, self.cache, self.version, profil)
+        peta = {int(g["appid"]): g["name"] for g in games}
+        return {**res, "cakupan": cakupan, "kata_kunci": expand_query(question) if cakupan == "katalog" else "",
+                "game_konteks": [{"appid": int(g["appid"]), "name": g["name"]} for g in games],
+                "nama_dirujuk": [peta[a] for a in res["game_dirujuk"] if a in peta], "detik": round(time.time() - t0, 2)}

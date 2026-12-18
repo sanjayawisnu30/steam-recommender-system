@@ -19,7 +19,7 @@ Aplikasi rekomendasi game Steam yang menggabungkan tiga komponen:
  RAG (deskripsi, spek PC, kutipan ulasan) ──► Gemini ──► ringkasan + alasan per game (JSON tervalidasi)
         │
         ▼
- Aplikasi Streamlit: ringkasan + kartu game  (+ 4 halaman breakdown per komponen)
+ Aplikasi Streamlit: ringkasan + kartu game  (+ 5 halaman: 4 breakdown per komponen + Tanya Jawab)
 ```
 
 GenAI hanya **menjelaskan**, tidak memilih game dan tidak mengubah urutan. Bila Gemini tidak tersedia, kartu rekomendasi tetap tampil dengan ringkasan templat.
@@ -33,7 +33,7 @@ Rancangan visual (alur, simulator, cold start) ada di [`docs/`](docs/), terutama
 ```text
 steam-recommender/
 ├── app.py                           # Beranda Streamlit: pilih user -> rekomendasi
-├── pages/                           # Halaman breakdown: Recommender, Sentimen DL, GenAI & RAG, Cold Start
+├── pages/                           # Halaman breakdown: Recommender, Sentimen DL, GenAI & RAG, Cold Start, Tanya Jawab
 ├── src/steam_ai/                    # Kode aplikasi (dipakai notebook, skrip, dan Streamlit)
 │   ├── data.py  recommender.py      #   data + hybrid recommender + routing + cold start
 │   ├── sentiment.py  rerank.py      #   skor sentimen DL + re-ranking
@@ -144,6 +144,7 @@ streamlit run app.py
 | **Sentimen DL** | Data, perbandingan model, distribusi status risiko 346 game, penjelajah per game |
 | **GenAI & RAG** | Kontrak dan pengaman, contoh prompt, pencarian RAG, status Gemini |
 | **Cold Start** | Tangga fallback, hasil evaluasi, demo interaktif |
+| **Tanya Jawab** | Tanya bebas soal game, cakupan *Rekomendasi saya* (10 kartu) atau *Seluruh katalog* (dicari lewat RAG; kueri Indonesia diperluas ke istilah Inggris, hasil diurutkan dengan bobot popularitas). Jawaban Gemini hanya dari data yang dikirim, JSON divalidasi, appid karangan ditolak, bila data tak ada wajib menjawab *tidak tersedia*; tanpa kunci Gemini tampil data game saja. Tiap pertanyaan berdiri sendiri (tanpa memori percakapan) |
 
 **Tiga jalur rekomendasi** (dipilih otomatis dari jumlah game user):
 
@@ -165,6 +166,7 @@ Semua uji berjalan **offline** (klien Gemini palsu, GenAI dimatikan di uji aplik
 python tests/check_recommender_vs_notebook.py   # hasil recommender sama dengan notebook; routing; cold start
 python tests/check_rerank_vs_notebook.py        # rumus re-ranking sama dengan notebook; perilaku pada data nyata
 python tests/check_genai_pipeline.py            # pengaman GenAI: JSON, appid asing, cache, fallback, privasi (28 uji)
+python tests/check_qa.py                        # Tanya Jawab: perluasan kueri, pencarian, validasi, cakupan, pengaman (22 uji, offline)
 python tests/check_app.py                       # semua halaman Streamlit + alur Beranda (headless)
 ```
 

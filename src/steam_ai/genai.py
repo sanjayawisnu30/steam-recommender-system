@@ -246,3 +246,106 @@ def summarize(basis: str, jalur: str, kartu: list[dict], client: GeminiClient | 
                     cache.put(key, {**res, "alasan": {str(a): v for a, v in res["alasan"].items()}})
                 return {**res, "sumber": "gemini"}
     return {**fallback(basis, kartu), "sumber": "fallback", "model": None}
+
+
+# ============================================================================= Tanya Jawab (satu putaran, berbasis data)
+ATURAN_QA = """Kamu adalah Steam Game Advisor yang MENJAWAB pertanyaan user tentang game, hanya dari bagian DATA.
+Aturan wajib:
+1. Gunakan Bahasa Indonesia yang ramah, ringkas, dan mudah dipahami.
+2. Gunakan HANYA data pada bagian DATA. Jangan menambah game, harga, spesifikasi, angka, atau fakta lain dari ingatanmu.
+3. Bila jawabannya tidak ada di DATA (misalnya FPS pada GPU tertentu, harga di toko lain, atau game yang tidak tercantum), katakan terus terang bahwa datanya tidak tersedia. Jangan menebak atau memperkirakan.
+4. Bila membahas game berstatus High Risk / Medium Risk, jelaskan jujur memakai kutipan keluhan pemain di DATA.
+5. Untuk pertanyaan spesifikasi, kutip persis dari baris "spek PC" di DATA.
+6. Keluarkan HANYA satu objek JSON valid (tanpa teks lain, tanpa blok kode) dengan bentuk:
+{"jawaban": "jawaban lengkap", "game_dirujuk": [<appid dari DATA yang kamu bahas>], "info_tidak_tersedia": "bagian pertanyaan yang tidak bisa dijawab dari DATA, kosong bila semua terjawab"}
+"""
+
+
+def _game_block(k: dict) -> list[str]:
+    ulasan = (f"{k['n_recent_reviews']} ulasan terbaru" if k.get("sumber_sentimen") == "DL"
+              else "tanpa ulasan terbaru (hanya data historis)")
+    return [
+        f"[appid={k['appid']}] {k['name']} | ${float(k['price']):.2f} | {str(k.get('genres', '')).replace(';', ', ')} | "
+        f"sentimen {k['dl_sentiment_score'] * 100:.0f}% | risiko {k['refund_risk']} | {ulasan}",
+        f"  deskripsi: {k.get('deskripsi') or 'tidak tersedia'}",
+        f"  spek PC: {k.get('spek_pc') or 'tidak tersedia'}",
+        "  ulasan (+): " + (" | ".join(k.get("kutipan_pos", [])) or "tidak tersedia"),
+        "  ulasan (-): " + (" | ".join(k.get("kutipan_neg", [])) or "tidak tersedia"),
+    ]
+
+
+def build_prompt_qa(question: str, games: list[dict], profil: str | None = None) -> str:
+    lines = []
+    if profil:
+        lines.append(f"PROFIL: {profil}")
+    lines.append("DATA (hanya game berikut yang boleh dibahas):")
+    for k in games:
+        lines += _game_block(k)
+    lines.append(f"PERTANYAAN USER: {question.strip()}")
+    lines.append("Jawab dalam JSON sesuai aturan.")
+    return "\n".join(lines)
+
+
+def parse_and_validate_qa(text: str, allowed_appids: set[int]) -> dict | None:
+    """Jawaban valid bila JSON, `jawaban` berisi teks, dan setiap appid di `game_dirujuk` ada di DATA."""
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip(), flags=re.I)
+    if not t.startswith("{"):
+        m = re.search(r"\{.*\}", t, re.S)
+        if not m:
+            return None
+        t = m.group(0)
+    try:
+        d = json.loads(t)
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or not isinstance(d.get("jawaban"), str) or not d["jawaban"].strip():
+        return None
+    refs = d.get("game_dirujuk", [])
+    if not isinstance(refs, list):
+        return None
+    ids = []
+    for r in refs:
+        try:
+            a = int(r)
+        except (TypeError, ValueError):
+            return None
+        if a not in allowed_appids:                                # tidak boleh merujuk game di luar DATA
+            return None
+        ids.append(a)
+    return {"jawaban": d["jawaban"].strip(), "game_dirujuk": ids, "info_tidak_tersedia": str(d.get("info_tidak_tersedia") or "").strip()}
+
+
+def fallback_qa(games: list[dict]) -> dict:
+    """Tanpa LLM: tampilkan data game yang paling relevan apa adanya (tidak ada teks karangan)."""
+    if not games:
+        return {"jawaban": "Jawaban AI tidak tersedia dan tidak ada game yang cocok dengan pertanyaanmu di data.",
+                "game_dirujuk": [], "info_tidak_tersedia": ""}
+    baris = [f"- {g['name']} ({g['refund_risk']}, sentimen {g['dl_sentiment_score'] * 100:.0f}%). Spek: {g.get('spek_pc') or 'tidak tersedia'}"
+             for g in games[:5]]
+    return {"jawaban": "Jawaban AI tidak tersedia. Game yang paling relevan dengan pertanyaanmu beserta datanya:\n" + "\n".join(baris),
+            "game_dirujuk": [int(g["appid"]) for g in games[:5]], "info_tidak_tersedia": ""}
+
+
+def answer(question: str, games: list[dict], client: "GeminiClient | None", cache: "DiskCache | None",
+           version: str = "", profil: str | None = None) -> dict:
+    """Jawab satu pertanyaan dari `games` (data terbatas). Tidak pernah raise untuk kegagalan LLM."""
+    prompt = build_prompt_qa(question, games, profil)
+    key = hashlib.sha256(f"{PROMPT_VERSION}|qa|{version}|{prompt}".encode("utf-8")).hexdigest()
+    if cache is not None:
+        hit = cache.get(key)
+        if hit:
+            return {**hit, "sumber": "cache"}
+    allowed = {int(g["appid"]) for g in games}
+    if client is not None and client.available and games:
+        for _ in range(2):
+            try:
+                text, model = client.generate(ATURAN_QA, prompt, max_tokens=1000)
+            except Exception:                                        # noqa: BLE001
+                break
+            ok = parse_and_validate_qa(text, allowed)
+            if ok:
+                res = {**ok, "model": model}
+                if cache is not None:
+                    cache.put(key, res)
+                return {**res, "sumber": "gemini"}
+    return {**fallback_qa(games), "sumber": "fallback", "model": None}
