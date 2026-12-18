@@ -9,7 +9,7 @@ import streamlit as st
 
 from steam_ai.ui import JALUR, SUMBER, inject_css, load_pipeline, render_card
 
-st.set_page_config(page_title="Steam Game Recommender", page_icon="🎮", layout="wide")
+st.set_page_config(page_title="Steam Game Recommender", page_icon=":material/sports_esports:", layout="wide")
 inject_css()
 p = load_pipeline()
 
@@ -52,8 +52,8 @@ with st.sidebar:
     st.caption("Halaman lain (menu di atas) menjelaskan tiap komponen: Recommender, Sentimen DL, GenAI & RAG, Cold Start.")
 
 # ---------------------------------------------------------------------------------------- input
-st.title("🎮 Steam Game Recommender")
-st.caption("Rekomendasi dari recommender hybrid, diurutkan ulang dengan sentimen ulasan (DL), lalu dijelaskan oleh GenAI.")
+st.title("Steam Game Recommender")
+st.caption("Recommender hybrid, diurutkan ulang dengan sentimen ulasan, lalu dijelaskan oleh GenAI.")
 
 user_id, tags, favorit = None, [], []
 if mode == "Pilih user dari data":
@@ -84,7 +84,7 @@ if st.button("Tampilkan rekomendasi", type="primary"):
 h = st.session_state.get("hasil")
 if h:
     st.divider()
-    st.subheader("Rekomendasi untukmu")
+    st.subheader("Rekomendasi")
     st.markdown(f"**Jalur:** {JALUR.get(h['jalur'], h['jalur'])} &nbsp;·&nbsp; **Dasar:** {h['basis']}")
     for w in h["peringatan"]:
         st.warning(f"Diabaikan: {w}")

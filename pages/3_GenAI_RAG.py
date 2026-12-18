@@ -6,13 +6,13 @@ from steam_ai.genai import ATURAN, MODELS, PROMPT_VERSION, build_prompt
 from steam_ai.paths import ART_DIR
 from steam_ai.ui import inject_css, load_json, load_pipeline
 
-st.set_page_config(page_title="GenAI & RAG · Steam", page_icon="🤖", layout="wide")
+st.set_page_config(page_title="GenAI & RAG · Steam", page_icon=":material/sports_esports:", layout="wide")
 inject_css()
 p = load_pipeline()
 
-st.title("🤖 GenAI & RAG")
-st.markdown("GenAI hanya **menjelaskan** daftar yang sudah final. Ia tidak memilih game dan tidak mengubah urutan. "
-            "Supaya tidak mengarang, ia hanya boleh memakai *lembar contekan* (RAG) yang disusun dari data, dengan aturan ketat.")
+st.title("GenAI & RAG")
+st.markdown("GenAI hanya menjelaskan daftar yang sudah final; ia tidak memilih game dan tidak mengubah urutan. "
+            "Konteksnya disusun dari data lewat RAG, dan aturan prompt melarangnya menambah informasi di luar konteks itu.")
 
 c = st.columns(3)
 c[0].metric("Game di indeks RAG", f"{len(p.rag.docs):,}")
@@ -22,16 +22,16 @@ c[2].metric("Status Gemini", "kunci terisi" if ada else "tanpa kunci")
 n_cache = len(list((ART_DIR / "cache_genai").glob("*.json"))) if (ART_DIR / "cache_genai").exists() else 0
 st.caption(f"Cache ringkasan: {n_cache} entri · versi prompt {PROMPT_VERSION}. Cache otomatis tidak terpakai bila artefak atau prompt berubah.")
 
-st.header("Alur dan kontrak")
+st.header("Masukan, pengaman, keluaran")
 a, b, d = st.columns(3)
 with a:
     st.subheader("Masukan")
     st.markdown("- Top-10 game final + skor ML dan sentimen\n- Status risiko & jumlah ulasan\n- Maks. 2 kutipan positif + 2 negatif per game\n"
-                "- Deskripsi singkat & spesifikasi PC\n- **PROFIL** user: nama game yang dimainkan / tag pilihan (tanpa User ID)\n- Dasar rekomendasi")
+                "- Deskripsi singkat & spesifikasi PC\n- Profil user: nama game yang dimainkan / tag pilihan (tanpa User ID)\n- Dasar rekomendasi")
 with b:
     st.subheader("Pengaman")
     st.markdown("- Jawab hanya dari DATA; tidak ada → “tidak tersedia”\n- Tidak boleh menambah/mengganti/mengurutkan ulang game\n"
-                "- `appid` di luar daftar → **ditolak**, ulang sekali\n- JSON rusak / jaringan gagal → **templat statis**\n- Cache disk; kunci API tidak pernah dicetak")
+                "- `appid` di luar daftar → ditolak, diulang sekali\n- JSON rusak / jaringan gagal → templat statis\n- Cache disk; kunci API tidak pernah dicetak")
 with d:
     st.subheader("Keluaran (JSON)")
     st.code('{\n "ringkasan": "2-3 kalimat",\n "rekomendasi": [\n  {"appid": 570,\n   "alasan": "...",\n   "catatan_risiko": "..."}\n ],\n'
@@ -55,7 +55,7 @@ else:
 
 # ------------------------------------------------------------------------------ pencarian RAG
 st.header("Pencarian RAG (TF-IDF)")
-st.markdown("Indeks yang sama dipakai untuk pertanyaan bebas. Coba cari game dengan kalimat apa pun (bahasa Inggris, sesuai deskripsi Steam).")
+st.markdown("Indeks yang sama dipakai untuk pertanyaan bebas. Gunakan bahasa Inggris, karena deskripsi game dari Steam berbahasa Inggris.")
 q = st.text_input("Pertanyaan / kata kunci", value="cooperative puzzle game with humor and low RAM")
 if q.strip():
     hit = p.rag.search(q, 8)

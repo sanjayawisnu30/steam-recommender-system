@@ -4,15 +4,15 @@ import streamlit as st
 
 from steam_ai.ui import inject_css, line_multi, bar_h, load_json, load_pipeline, need
 
-st.set_page_config(page_title="Recommender · Steam", page_icon="🧩", layout="wide")
+st.set_page_config(page_title="Recommender · Steam", page_icon=":material/sports_esports:", layout="wide")
 inject_css()
 p = load_pipeline()
 rep = need(load_json("recommender_report.json"), "python scripts/05_export_report.py")
 route = load_json("route_eval.json")
 
-st.title("🧩 Recommender")
-st.markdown("Menjawab pertanyaan **“game apa yang cocok untuk user ini?”**. Skor hybrid adalah gabungan empat komponen, "
-            "masing-masing dinormalisasi 0–1:")
+st.title("Recommender")
+st.markdown("Halaman ini menunjukkan cara game dipilih untuk seorang user. Skor hybrid menggabungkan empat komponen, "
+            "masing-masing dinormalisasi ke skala 0–1.")
 st.table(pd.DataFrame({
     "Komponen": ["Popularitas", "Content-based", "User-based CF", "Item-based CF"],
     "Ide": ["jumlah pemain game itu", "kemiripan genre/tag/kategori dengan game utama user",
@@ -39,9 +39,9 @@ tabel = pd.DataFrame({
     "Coverage": df["coverage_pct"].map(lambda v: f"{v:.1f}%"),
 })
 st.dataframe(tabel, hide_index=True, width="stretch")
-st.info("**Cara membaca:** popularitas saja adalah pembanding yang kuat, tetapi coverage-nya hanya ~1%, yaitu hampir semua user "
-        "diberi daftar yang sama. Hybrid baru lebih akurat **dan** lebih beragam (coverage ~34%). "
-        "Content-based murni lemah di data ini karena genre/tag game terlalu seragam.")
+st.info("Popularitas saja sudah cukup akurat, tetapi coverage-nya hanya sekitar 1%: hampir semua user menerima daftar yang sama. "
+        "Hybrid baru lebih akurat dan lebih beragam (coverage sekitar 34%). Content-based murni lemah karena genre dan tag "
+        "antar game di data ini terlalu mirip.")
 
 st.subheader("Perbaikan hybrid bertahap (data validation)")
 steps = pd.DataFrame(rep["langkah_hybrid_validation"])
@@ -49,7 +49,7 @@ st.altair_chart(bar_h(steps, "model", "ndcg", err="ndcg_ci", highlight=["H5. Hyb
                       title="NDCG@10 tiap langkah perbaikan", x_title="NDCG@10"), width="stretch")
 
 # ------------------------------------------------------------------------------ per jumlah game
-st.header("Seberapa baik untuk user dengan riwayat sedikit?")
+st.header("User dengan riwayat sedikit")
 if route is None:
     st.info("Data belum tersedia. Jalankan: `python scripts/03_eval_routes.py`")
 else:

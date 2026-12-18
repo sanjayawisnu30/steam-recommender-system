@@ -3,13 +3,13 @@ import streamlit as st
 
 from steam_ai.ui import SUMBER, inject_css, load_pipeline
 
-st.set_page_config(page_title="Tanya Jawab · Steam", page_icon="❓", layout="wide")
+st.set_page_config(page_title="Tanya Jawab · Steam", page_icon=":material/sports_esports:", layout="wide")
 inject_css()
 p = load_pipeline()
 
-st.title("❓ Tanya Jawab")
-st.markdown("Tanya apa saja tentang game. Jawaban **hanya** berasal dari data yang ditemukan (deskripsi, spesifikasi PC, sentimen, kutipan ulasan). "
-            "Bila datanya tidak ada, AI wajib menjawab *tidak tersedia*. Tiap pertanyaan dijawab sendiri-sendiri (tanpa ingatan percakapan).")
+st.title("Tanya Jawab")
+st.markdown("Jawaban hanya berasal dari data yang ditemukan: deskripsi, spesifikasi PC, sentimen, dan kutipan ulasan. "
+            "Bila datanya tidak ada, jawabannya “tidak tersedia”. Setiap pertanyaan dijawab terpisah, tanpa ingatan percakapan.")
 
 hasil = st.session_state.get("hasil")
 ada_llm = p.client is not None and p.client.available
