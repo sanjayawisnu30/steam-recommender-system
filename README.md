@@ -140,6 +140,12 @@ Catatan:
 streamlit run app.py
 ```
 
+Browser terbuka otomatis; bila tidak, buka `http://localhost:8501`. Beberapa catatan:
+- Jalankan dari root proyek dengan `.venv` aktif, dan pastikan artefak langkah 1-5 di atas sudah ada.
+- Tema (warna Steam) diatur di `.streamlit/config.toml`, sisanya di `src/steam_ai/ui.py`.
+- Streamlit tidak selalu memuat ulang modul di `src/steam_ai/` saat file berubah. Setelah mengubah kode di sana, hentikan server (`Ctrl+C`) lalu jalankan lagi.
+- Ganti port dengan `streamlit run app.py --server.port 8600`.
+
 | Halaman | Isi |
 |---|---|
 | **Beranda** | Pilih user dari data (atau ketik User ID), atau **Mulai baru** dengan memilih tag/game favorit. Hasil: jalur yang dipakai, ringkasan GenAI (paragraf, tema, dan tiga sorotan: paling cocok / paling ringan / perlu hati-hati), 10 kartu game (banner, harga, status risiko, sentimen, perubahan peringkat, alasan, detail spek dan kutipan ulasan), lalu **Tanya Jawab** di bagian bawah: tanya bebas soal game, cakupan *Rekomendasi ini* (10 kartu) atau *Seluruh katalog* (dicari lewat RAG; kueri Indonesia diperluas ke istilah Inggris, hasil diurutkan dengan bobot popularitas). Jawaban Gemini hanya dari data yang dikirim, JSON divalidasi, appid karangan ditolak, bila data tak ada wajib menjawab *tidak tersedia*; tanpa kunci Gemini tampil data game saja. Tiap pertanyaan berdiri sendiri (tanpa memori percakapan); percakapan dikosongkan saat rekomendasi baru dibuat |
