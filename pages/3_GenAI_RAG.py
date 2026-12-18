@@ -64,8 +64,22 @@ with b:
                 "- `appid` di luar daftar → ditolak, diulang sekali\n- JSON rusak / jaringan gagal → templat statis\n- Cache disk; kunci API tidak pernah dicetak")
 with d:
     st.subheader("Keluaran (JSON)")
-    st.code('{\n "ringkasan": "2-3 kalimat",\n "rekomendasi": [\n  {"appid": 570,\n   "alasan": "...",\n   "catatan_risiko": "..."}\n ],\n'
-            ' "catatan_data": "..."\n}', language="json")
+    st.code(
+        '{\n'
+        '  "ringkasan": "3-4 kalimat",\n'
+        '  "tema": ["Co-op", "Sandbox"],\n'
+        '  "sorotan": {\n'
+        '    "paling_cocok": {"appid": 4000, "alasan": "..."},\n'
+        '    "paling_ringan": {"appid": 620, "alasan": "..."},\n'
+        '    "perlu_hati_hati": {"appid": 304050, "alasan": "..."}\n'
+        '  },\n'
+        '  "rekomendasi": [\n'
+        '    {"appid": 4000, "alasan": "...", "catatan_risiko": ""}\n'
+        '  ],\n'
+        '  "catatan_data": ""\n'
+        '}',
+        language="json",
+    )
 with st.expander("Teks aturan lengkap yang dikirim ke model (system instruction)"):
     st.code(ATURAN, language="text")
 

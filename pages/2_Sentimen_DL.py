@@ -57,8 +57,33 @@ st.dataframe(pd.DataFrame({
 st.warning("Pembanding non-DL (TF-IDF + Logistic Regression) punya Macro-F1 dan ROC-AUC lebih tinggi daripada semua model DL, "
            "dan jauh lebih cepat. Deep Residual NN yang dipakai hanya yang terbaik di antara model DL. "
            "Dengan sekitar 10 ribu ulasan, DL sulit unggul.")
+
+# ------------------------------------------------------------------------------ benchmark publik
 b = ev["public_benchmark"]
-st.caption(f"Pembanding publik: {b['source']} ({b['url']}): " + "; ".join(f"{k} {v}" for k, v in b["metrics"].items()))
+sel = ev["selected_metrics"]
+bm_acc = float(b["metrics"].get("Vanilla LSTM Baseline (Accuracy)", 0.84))
+bm_f1 = float(b["metrics"].get("Vanilla LSTM Baseline (Macro-F1)", 0.78))
+bilstm_rows = tab[tab["model"].str.contains("BiLSTM", case=False, na=False)]
+bilstm_ms = float(bilstm_rows["latency_ms_100"].iloc[0]) if len(bilstm_rows) else 34.09
+
+st.subheader("Perbandingan dengan benchmark publik")
+m = st.columns(3)
+m[0].metric(
+    "Accuracy (Data Test)",
+    f"{sel['accuracy'] * 100:.2f}%",
+    f"+{(sel['accuracy'] - bm_acc) * 100:.2f}% vs Vanilla LSTM ({bm_acc * 100:.0f}%)",
+)
+m[1].metric(
+    "Macro-F1 (Data Test)",
+    f"{sel['macro_f1']:.4f}",
+    f"+{sel['macro_f1'] - bm_f1:.4f} vs Vanilla LSTM ({bm_f1:.2f})",
+)
+m[2].metric(
+    "Kecepatan inferensi / 100 ulasan",
+    f"{sel['latency_ms_100']:.2f} ms",
+    f"{bilstm_ms / sel['latency_ms_100']:.1f}× lebih cepat vs BiLSTM ({bilstm_ms:.1f} ms)",
+)
+st.caption(f"Sumber pembanding publik: [{b['source']}]({b['url']}) — " + "; ".join(f"{k}: {v}" for k, v in b["metrics"].items()) + ".")
 
 # ------------------------------------------------------------------------------ distribusi risiko
 st.header("Status risiko 346 game")
