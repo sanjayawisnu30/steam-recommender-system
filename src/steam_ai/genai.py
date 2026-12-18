@@ -1,0 +1,244 @@
+"""Lapisan GenAI: menulis ringkasan dan alasan rekomendasi dari DATA TERBATAS (RAG), dengan pengaman.
+
+Kontrak:
+  - LLM TIDAK menentukan game maupun urutannya; ia hanya menjelaskan daftar final yang diberikan.
+  - Keluaran wajib JSON: {"ringkasan", "rekomendasi": [{"appid","alasan","catatan_risiko"}], "catatan_data"}.
+  - Setiap appid di keluaran harus ada di daftar masukan; yang tidak ada -> ditolak.
+  - Ada cache disk (kunci: masukan + jalur + versi artefak + versi prompt), dan fallback templat statis bila
+    tidak ada kunci API, jaringan gagal, atau JSON tidak valid setelah satu kali ulang.
+Pemanggilan Gemini (Interactions API, urutan model cadangan, ekstraksi teks) dipindahkan dari notebook GenAI.
+Kunci API hanya dibaca dari lingkungan/.env dan tidak pernah dicetak atau disimpan.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+
+import requests
+
+from .paths import ART_DIR, ROOT
+
+PROMPT_VERSION = "v1"
+PLACEHOLDER_KEY = "your_gemini_api_key_here"   # nilai contoh di .env.example: dianggap belum diisi
+INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen")   # urutan cadangan, seperti di notebook
+API_REVISION = "2026-05-20"
+
+ATURAN = """Kamu adalah Steam Game Advisor: asisten yang MENJELASKAN daftar rekomendasi game Steam yang sudah final.
+Aturan wajib:
+1. Gunakan Bahasa Indonesia yang ramah, ringkas, dan mudah dipahami.
+2. Gunakan HANYA data pada bagian DATA. Jangan menambah, mengganti, atau mengubah urutan game.
+3. Bila suatu informasi tidak ada di DATA, tulis "tidak tersedia" dan jangan menebak. Jangan mengarang angka, FPS, harga, atau fakta lain.
+4. Bila game berstatus High Risk / Medium Risk atau turun peringkat, jelaskan jujur lewat kutipan keluhan pemain di DATA.
+5. Sebutkan dasar rekomendasi persis seperti pada baris DASAR.
+6. Keluarkan HANYA satu objek JSON valid (tanpa teks lain, tanpa blok kode) dengan bentuk:
+{"ringkasan": "2-3 kalimat", "rekomendasi": [{"appid": <angka dari DATA>, "alasan": "1-2 kalimat", "catatan_risiko": "kosong bila tidak ada"}], "catatan_data": "data yang tidak tersedia, kosong bila tidak ada"}
+"""
+
+
+# ----------------------------------------------------------------------------- klien Gemini
+def _load_key() -> str:
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(ROOT / ".env", override=False)
+    except ImportError:
+        pass
+    return os.getenv("GEMINI_API_KEY", "").strip()
+
+
+def _extract_text(data: dict) -> str:
+    if isinstance(data.get("output_text"), str) and data["output_text"].strip():
+        return data["output_text"].strip()
+    parts: list[str] = []
+
+    def walk(obj):
+        if isinstance(obj, dict):
+            t = obj.get("type")
+            if t == "text" and isinstance(obj.get("text"), str):
+                parts.append(obj["text"].strip()); return
+            if t is None and isinstance(obj.get("text"), str):
+                parts.append(obj["text"].strip()); return
+            for k in ("outputs", "steps", "content", "parts", "response", "message"):
+                if k in obj:
+                    walk(obj[k])
+        elif isinstance(obj, list):
+            for e in obj:
+                walk(e)
+
+    walk(data)
+    return "".join(p for p in parts if p).strip()
+
+
+class GeminiClient:
+    def __init__(self, api_key: str | None = None, models=MODELS, timeout: int = 30):
+        self._key = (api_key if api_key is not None else _load_key()).strip()
+        self.models, self.timeout = tuple(models), timeout
+
+    def __repr__(self) -> str:                                  # jangan bocorkan kunci
+        return f"GeminiClient(available={self.available}, models={self.models})"
+
+    @property
+    def available(self) -> bool:
+        return bool(self._key) and self._key != PLACEHOLDER_KEY
+
+    def generate(self, system: str, prompt: str, max_tokens: int = 1400) -> tuple[str, str]:
+        """Kembalikan (teks, nama_model). Raise RuntimeError bila semua model gagal / tidak ada kunci."""
+        if not self.available:
+            raise RuntimeError("GEMINI_API_KEY belum diisi (kosong atau masih nilai contoh)")
+        headers = {"Content-Type": "application/json", "x-goog-api-key": self._key, "Api-Revision": API_REVISION}
+        errors = []
+        for m in self.models:
+            try:
+                resp = requests.post(INTERACTIONS_URL, headers=headers, timeout=self.timeout, json={
+                    "model": m, "system_instruction": system, "input": prompt,
+                    "generation_config": {"temperature": 0.3, "max_output_tokens": max_tokens}})
+                if resp.status_code == 200:
+                    text = _extract_text(resp.json())
+                    if text:
+                        return text, m
+                    errors.append(f"{m}: HTTP 200 tanpa teks")
+                elif resp.status_code in (401, 403) or "API key not valid" in resp.text:
+                    raise RuntimeError("API key ditolak oleh Google (tidak valid / tidak berhak); model cadangan tidak dicoba")
+                else:
+                    errors.append(f"{m}: HTTP {resp.status_code}: {resp.text[:200]}")
+            except RuntimeError:
+                raise
+            except Exception as err:                              # noqa: BLE001 - jaringan/timeout/json
+                errors.append(f"{m}: {type(err).__name__}")
+        raise RuntimeError("; ".join(errors))
+
+
+# ----------------------------------------------------------------------------- prompt
+def build_prompt(basis: str, jalur: str, kartu: list[dict]) -> str:
+    """Susun DATA dari kartu final (urutan sudah terkunci). Hanya berisi data yang boleh dipakai LLM."""
+    lines = [f"DASAR: {basis}", f"JALUR: {jalur}", "DATA (urutan final, jangan diubah):"]
+    for k in kartu:
+        naik = k["rank_before"] - k["rank_after"]
+        geser = "tetap" if naik == 0 else (f"naik {naik}" if naik > 0 else f"turun {-naik}")
+        ulasan = (f"{k['n_recent_reviews']} ulasan terbaru" if k["sumber_sentimen"] == "DL"
+                  else "tanpa ulasan terbaru (hanya data historis)")
+        lines.append(
+            f"[#{k['rank_after']} appid={k['appid']}] {k['name']} | ${k['price']:.2f} | skor ML {k['ml_score']:.2f} "
+            f"({k['dorongan_utama']}) | sentimen {k['dl_sentiment_score'] * 100:.0f}% | risiko {k['refund_risk']} | "
+            f"{ulasan} | posisi {geser}")
+        lines.append(f"  deskripsi: {k['deskripsi'] or 'tidak tersedia'}")
+        lines.append(f"  spek PC: {k['spek_pc']}")
+        lines.append("  ulasan (+): " + (" | ".join(k["kutipan_pos"]) or "tidak tersedia"))
+        lines.append("  ulasan (-): " + (" | ".join(k["kutipan_neg"]) or "tidak tersedia"))
+    lines.append("Tulis JSON sesuai aturan.")
+    return "\n".join(lines)
+
+
+# ----------------------------------------------------------------------------- validasi
+def parse_and_validate(text: str, allowed_appids: set[int]) -> dict | None:
+    """Parse JSON keluaran LLM; None bila tidak valid atau memuat appid di luar daftar masukan."""
+    t = text.strip()
+    t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t, flags=re.I)
+    if not t.startswith("{"):
+        m = re.search(r"\{.*\}", t, re.S)
+        if not m:
+            return None
+        t = m.group(0)
+    try:
+        d = json.loads(t)
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or not isinstance(d.get("ringkasan"), str) or not d["ringkasan"].strip():
+        return None
+    recs = d.get("rekomendasi")
+    if not isinstance(recs, list):
+        return None
+    alasan: dict[int, dict] = {}
+    for r in recs:
+        if not isinstance(r, dict):
+            return None
+        try:
+            aid = int(r.get("appid"))
+        except (TypeError, ValueError):
+            return None
+        if aid not in allowed_appids:                              # LLM tidak boleh menambah game
+            return None
+        alasan[aid] = {"alasan": str(r.get("alasan") or "").strip(), "catatan_risiko": str(r.get("catatan_risiko") or "").strip()}
+    return {"ringkasan": d["ringkasan"].strip(), "alasan": alasan, "catatan_data": str(d.get("catatan_data") or "").strip()}
+
+
+# ----------------------------------------------------------------------------- fallback
+def fallback(basis: str, kartu: list[dict], alasan_kosong: bool = True) -> dict:
+    """Ringkasan templat statis dari data murni (tanpa LLM)."""
+    top = ", ".join(k["name"] for k in kartu[:3])
+    risk = [k["name"] for k in kartu if k["refund_risk"] in ("High Risk", "Medium Risk")]
+    ringkasan = f"Ringkasan AI tidak tersedia. Rekomendasi {basis}. Teratas: {top}."
+    if risk:
+        ringkasan += " Perhatian: " + ", ".join(risk) + " memiliki ulasan terbaru yang berisiko."
+    alasan = {}
+    for k in kartu:
+        a = f"Dorongan utama: {k['dorongan_utama']}; sentimen {k['dl_sentiment_score'] * 100:.0f}%."
+        c = f"Status {k['refund_risk']}." if k["refund_risk"] in ("High Risk", "Medium Risk") else ""
+        alasan[k["appid"]] = {"alasan": a, "catatan_risiko": c}
+    tanpa = [k["name"] for k in kartu if k["sumber_sentimen"] != "DL"]
+    return {"ringkasan": ringkasan, "alasan": alasan,
+            "catatan_data": ("Belum ada ulasan terbaru untuk: " + ", ".join(tanpa)) if tanpa else ""}
+
+
+# ----------------------------------------------------------------------------- cache
+class DiskCache:
+    def __init__(self, folder: Path = ART_DIR / "cache_genai"):
+        self.folder = folder
+
+    def _path(self, key: str) -> Path:
+        return self.folder / (hashlib.sha256(key.encode("utf-8")).hexdigest()[:32] + ".json")
+
+    def get(self, key: str):
+        p = self._path(key)
+        if p.exists():
+            try:
+                return json.loads(p.read_text(encoding="utf-8"))
+            except ValueError:
+                return None
+        return None
+
+    def put(self, key: str, value: dict) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self._path(key).write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+
+
+def artifact_version(art_dir: Path = ART_DIR) -> str:
+    """Sidik jari artefak: bila model/indeks/sentimen dibangun ulang, cache otomatis tidak terpakai."""
+    parts = []
+    for n in ("recommender.joblib", "game_sentiment_summary.parquet", "rag_index.joblib"):
+        p = art_dir / n
+        parts.append(f"{n}:{p.stat().st_size}:{p.stat().st_mtime_ns}" if p.exists() else f"{n}:-")
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:12]
+
+
+# ----------------------------------------------------------------------------- orkestrasi
+def summarize(basis: str, jalur: str, kartu: list[dict], client: GeminiClient | None, cache: DiskCache | None,
+              version: str = "") -> dict:
+    """Hasilkan {ringkasan, alasan{appid}, catatan_data, sumber, model}. Tidak pernah raise untuk kegagalan LLM."""
+    prompt = build_prompt(basis, jalur, kartu)
+    key = hashlib.sha256(f"{PROMPT_VERSION}|{version}|{prompt}".encode("utf-8")).hexdigest()
+    if cache is not None:
+        hit = cache.get(key)
+        if hit:
+            hit["alasan"] = {int(k): v for k, v in hit["alasan"].items()}
+            return {**hit, "sumber": "cache"}
+
+    allowed = {int(k["appid"]) for k in kartu}
+    if client is not None and client.available:
+        for _ in range(2):                                           # satu kali ulang bila JSON rusak / appid asing
+            try:
+                text, model = client.generate(ATURAN, prompt)
+            except Exception:                                        # noqa: BLE001 - jaringan/semua model gagal
+                break
+            ok = parse_and_validate(text, allowed)
+            if ok:
+                for k in kartu:                                      # appid yang tidak dibahas LLM diisi templat
+                    ok["alasan"].setdefault(k["appid"], fallback(basis, [k])["alasan"][k["appid"]])
+                res = {**ok, "model": model}
+                if cache is not None:
+                    cache.put(key, {**res, "alasan": {str(a): v for a, v in res["alasan"].items()}})
+                return {**res, "sumber": "gemini"}
+    return {**fallback(basis, kartu), "sumber": "fallback", "model": None}
