@@ -1,15 +1,30 @@
+# Steam Game Recommender: seluruh dependensi (Recommender + DL Sentiment + GenAI RAG + aplikasi Streamlit)
+# Python yang diuji: 3.12 (TensorFlow >= 2.16 mendukung 3.12)
+
 # Core Data & Numerical Computing
 numpy
 pandas
 scipy
+pyarrow             # baca/tulis .parquet (ulasan scraped, ringkasan sentimen)
 
 # Visualization
 matplotlib
 seaborn
 
 # Machine Learning & Recommender System
-scikit-learn>=1.1    # BisectingKMeans (eksperimen clustering) butuh >= 1.1
+scikit-learn>=1.1   # BisectingKMeans (eksperimen clustering) butuh >= 1.1
 joblib
+
+# Deep Learning (notebook DL_Sentiment_Pipeline). Aplikasi Streamlit TIDAK butuh ini
+# karena memakai hasil yang sudah disimpan di artifacts/.
+tensorflow>=2.16    # sudah membawa Keras 3 (notebook memakai `import keras`)
+
+# Generative AI (Gemini lewat REST) & konfigurasi
+requests
+python-dotenv
+
+# Aplikasi web
+streamlit
 
 # Dataset Download (opsional jika dataset belum ada)
 kaggle
