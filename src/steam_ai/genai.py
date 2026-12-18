@@ -21,7 +21,7 @@ import requests
 
 from .paths import ART_DIR, ROOT
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"   # v2: prompt memuat PROFIL user (game dimainkan / tag pilihan), tanpa User ID
 PLACEHOLDER_KEY = "your_gemini_api_key_here"   # nilai contoh di .env.example: dianggap belum diisi
 INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen")   # urutan cadangan, seperti di notebook
@@ -34,6 +34,7 @@ Aturan wajib:
 3. Bila suatu informasi tidak ada di DATA, tulis "tidak tersedia" dan jangan menebak. Jangan mengarang angka, FPS, harga, atau fakta lain.
 4. Bila game berstatus High Risk / Medium Risk atau turun peringkat, jelaskan jujur lewat kutipan keluhan pemain di DATA.
 5. Sebutkan dasar rekomendasi persis seperti pada baris DASAR.
+5b. Bila ada baris PROFIL, hubungkan alasan dengan profil itu (mis. "karena kamu sering memainkan X"), tetapi jangan menambah fakta tentang user di luar baris tersebut.
 6. Keluarkan HANYA satu objek JSON valid (tanpa teks lain, tanpa blok kode) dengan bentuk:
 {"ringkasan": "2-3 kalimat", "rekomendasi": [{"appid": <angka dari DATA>, "alasan": "1-2 kalimat", "catatan_risiko": "kosong bila tidak ada"}], "catatan_data": "data yang tidak tersedia, kosong bila tidak ada"}
 """
@@ -112,9 +113,12 @@ class GeminiClient:
 
 
 # ----------------------------------------------------------------------------- prompt
-def build_prompt(basis: str, jalur: str, kartu: list[dict]) -> str:
+def build_prompt(basis: str, jalur: str, kartu: list[dict], profil: str | None = None) -> str:
     """Susun DATA dari kartu final (urutan sudah terkunci). Hanya berisi data yang boleh dipakai LLM."""
-    lines = [f"DASAR: {basis}", f"JALUR: {jalur}", "DATA (urutan final, jangan diubah):"]
+    lines = [f"DASAR: {basis}", f"JALUR: {jalur}"]
+    if profil:
+        lines.append(f"PROFIL: {profil}")
+    lines.append("DATA (urutan final, jangan diubah):")
     for k in kartu:
         naik = k["rank_before"] - k["rank_after"]
         geser = "tetap" if naik == 0 else (f"naik {naik}" if naik > 0 else f"turun {-naik}")
@@ -216,9 +220,9 @@ def artifact_version(art_dir: Path = ART_DIR) -> str:
 
 # ----------------------------------------------------------------------------- orkestrasi
 def summarize(basis: str, jalur: str, kartu: list[dict], client: GeminiClient | None, cache: DiskCache | None,
-              version: str = "") -> dict:
+              version: str = "", profil: str | None = None) -> dict:
     """Hasilkan {ringkasan, alasan{appid}, catatan_data, sumber, model}. Tidak pernah raise untuk kegagalan LLM."""
-    prompt = build_prompt(basis, jalur, kartu)
+    prompt = build_prompt(basis, jalur, kartu, profil)
     key = hashlib.sha256(f"{PROMPT_VERSION}|{version}|{prompt}".encode("utf-8")).hexdigest()
     if cache is not None:
         hit = cache.get(key)

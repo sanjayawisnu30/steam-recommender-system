@@ -119,6 +119,12 @@ def main():
     check("prompt TIDAK memuat game kandidat yang tidak lolos top-10", di_luar and not any(n in prompt for n in di_luar[:5]), str(di_luar[:3]))
     # ~1.500 karakter/game x 10 game = sekitar 4-5 ribu token: masih ringan untuk model flash
     check("ukuran prompt terkendali (<= 16.000 karakter)", len(prompt) <= 16000, str(len(prompt)))
+    riwayat = p.rec.played_games(U, 5)
+    check("prompt memuat PROFIL (nama game yang dimainkan) agar alasan personal", "PROFIL:" in prompt and riwayat[0] in prompt)
+    check("prompt TIDAK memuat User ID (privasi)", str(U) not in prompt)
+    r_t = mk(Fake(valid_reply), cache=False)
+    r_t.ask(tags=["Co-op"], favorit=["Portal 2"])
+    check("cold start: prompt memuat tag pilihan & game favorit", "tag pilihan: Co-op" in r_t.client.prompts[0] and "game favorit: Portal 2" in r_t.client.prompts[0])
     check("kutipan dipangkas maks. 2 positif + 2 negatif per game", all(len(k["kutipan_pos"]) <= 2 and len(k["kutipan_neg"]) <= 2 for k in r["kartu"]))
 
     # 7. urutan tidak dipengaruhi LLM

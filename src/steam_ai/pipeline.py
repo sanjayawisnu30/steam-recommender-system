@@ -83,7 +83,16 @@ class Pipeline:
         kartu = self._kartu(ranked)
         basis = BASIS.get(jalur, BASIS["hybrid"])
 
-        ringkas = summarize(basis, jalur, kartu, self.client if use_llm else None, self.cache, self.version)
+        if user_id is not None:                    # profil untuk prompt: nama game saja, TANPA User ID
+            profil = "game yang sering dimainkan: " + ", ".join(self.rec.played_games(user_id, 5))
+        else:
+            bagian = []
+            if tags:
+                bagian.append("tag pilihan: " + ", ".join(tags))
+            if favorit:
+                bagian.append("game favorit: " + ", ".join(favorit))
+            profil = "; ".join(bagian) or None
+        ringkas = summarize(basis, jalur, kartu, self.client if use_llm else None, self.cache, self.version, profil)
         for k in kartu:
             a = ringkas["alasan"].get(k["appid"], {})
             k["alasan"], k["catatan_risiko"] = a.get("alasan", ""), a.get("catatan_risiko", "")
