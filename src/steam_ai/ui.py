@@ -135,8 +135,9 @@ def render_card(k: dict) -> None:
             st.markdown(risk_badge(k["refund_risk"]) + senti + pos, unsafe_allow_html=True)
             if k.get("alasan"):
                 st.write(k["alasan"])
-            if k.get("catatan_risiko"):
-                st.markdown(f'<div class="risknote">⚠ {html.escape(k["catatan_risiko"])}</div>', unsafe_allow_html=True)
+            catatan = str(k.get("catatan_risiko") or "").strip()
+            if catatan and catatan.lower() not in {"kosong bila tidak ada", "tidak ada", "-", "none", "null"}:
+                st.markdown(f'<div class="risknote">⚠ {html.escape(catatan)}</div>', unsafe_allow_html=True)
         with st.expander("Detail data"):
             a, b = st.columns(2)
             a.markdown(f"**Skor ML:** {k['ml_score']:.2f} ({k['dorongan_utama']})  \n**Skor akhir:** {k['final_score']:.2f}  \n"
