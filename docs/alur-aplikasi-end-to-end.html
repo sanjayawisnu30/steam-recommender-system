@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alur Aplikasi End-to-End: Rekomendasi Game Steam (Recommender + DL + GenAI + Cold Start)</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfaf7; --alt: #f3f5fa; --card: #ffffff; --ink: #2b2f3a; --ink2: #5b6270; --line: #e6e4dd; --trackbg: #eeece6;
+    --blue: #cfe3f8;   --blue-d: #4f8ccb;
+    --mint: #cdeedd;   --mint-d: #3f9d73;
+    --peach: #fddcc8;  --peach-d: #db7a3f;
+    --lilac: #ddd5f6;  --lilac-d: #7b66c9;
+    --butter: #fbeab0; --butter-d: #c49a17;
+    --rose: #f8d3e1;   --rose-d: #cb5f92;
+    --gray: #e2e2e2;   --gray-d: #8a8a8a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 74px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1, h2, h3, h4 { line-height: 1.3; margin: 0; }
+  p { margin: 0 0 12px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86em; background: #f1efe9; padding: 1px 6px; border-radius: 5px; color: #3d3560; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+  .muted { color: var(--ink2); } .small { font-size: 14px; } .mt { margin-top: 16px; }
+  .note { font-size: 13px; color: var(--ink2); margin: 12px 0 0; }
+
+  .top { position: sticky; top: 0; z-index: 50; background: rgba(251,250,247,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; gap: 18px; height: 56px; }
+  .brand { font-weight: 700; white-space: nowrap; text-decoration: none; color: var(--ink); }
+  nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; justify-content: flex-end; }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; color: var(--ink2); white-space: nowrap; }
+  nav a:hover { background: var(--peach); color: var(--ink); }
+  nav a.active { background: var(--ink); color: #fff; }
+  @media (max-width: 760px) { .brand { display: none; } nav { justify-content: flex-start; } }
+
+  .hero { padding: 54px 0 42px; background: #eef4fb; border-bottom: 1px solid var(--line); }
+  .hero h1 { font-size: clamp(27px, 4.4vw, 39px); max-width: 800px; letter-spacing: -.01em; }
+  .hero .lead { font-size: 17.5px; color: var(--ink2); max-width: 720px; margin: 14px 0 26px; }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .stat { background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--blue-d); border-radius: 10px; padding: 14px 16px; }
+  .stat.s-mint { border-top-color: var(--mint-d); }
+  .stat.s-peach { border-top-color: var(--peach-d); }
+  .stat.s-rose { border-top-color: var(--rose-d); }
+  .stat .num { font-size: 22px; font-weight: 700; line-height: 1.25; }
+  .stat .lbl { font-size: 13.5px; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+
+  section.band { padding: 56px 0; }
+  section.band:nth-of-type(even) { background: var(--alt); }
+  .sec-head { margin-bottom: 22px; max-width: 760px; }
+  h2 { font-size: clamp(22px, 3.3vw, 29px); }
+  .sec-head p { color: var(--ink2); margin-top: 8px; }
+  h3 { font-size: 17px; margin-bottom: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+
+  .c-gray { background: var(--gray); border-color: var(--gray-d); }
+  .c-blue { background: var(--blue); border-color: var(--blue-d); }
+  .c-mint { background: var(--mint); border-color: var(--mint-d); }
+  .c-lilac { background: var(--lilac); border-color: var(--lilac-d); }
+  .c-peach { background: var(--peach); border-color: var(--peach-d); }
+  .c-rose { background: var(--rose); border-color: var(--rose-d); }
+  .c-butter { background: var(--butter); border-color: var(--butter-d); }
+  .box { border: 2px solid; border-radius: 10px; padding: 14px 16px; }
+  .box h4 { font-size: 15px; margin-bottom: 4px; }
+  .box p, .box li { font-size: 13.5px; color: var(--ink2); }
+  .box p:last-child { margin-bottom: 0; }
+  .pill { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 999px; border: 1px solid; margin-right: 4px; }
+
+  /* simulator */
+  .tabs { display: inline-flex; background: var(--trackbg); border-radius: 8px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+  .tabs button { border: 0; background: transparent; font: inherit; font-size: 13.5px; padding: 6px 13px; border-radius: 6px; cursor: pointer; color: var(--ink2); }
+  .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); font-weight: 700; }
+  .ctrl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+  .btn { border: 1.5px solid var(--ink); background: #fff; font: inherit; font-size: 13.5px; font-weight: 600; padding: 6px 14px; border-radius: 8px; cursor: pointer; color: var(--ink); }
+  .btn:hover { background: var(--ink); color: #fff; }
+  .btn.primary { background: var(--ink); color: #fff; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .stepno { font-size: 13px; color: var(--ink2); margin-left: auto; }
+  .flowbox { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; overflow-x: auto; }
+  .flowbox svg { min-width: 760px; display: block; }
+  .nd { transition: opacity .35s, stroke-width .25s; opacity: .22; }
+  .nd.on { opacity: 1; }
+  .nd.cur { opacity: 1; stroke-width: 3.5; }
+  .ed { fill: none; stroke: #b9b5a8; stroke-width: 2; opacity: .25; transition: opacity .35s, stroke .35s; }
+  .ed.on { opacity: 1; stroke: var(--ink2); }
+  .ed.cur { opacity: 1; stroke: var(--peach-d); stroke-width: 3; stroke-dasharray: 7 6; animation: dash .6s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset: -13; } }
+  .dot { fill: var(--peach-d); }
+  .panel { margin-top: 12px; display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 800px) { .panel { grid-template-columns: 1fr; } }
+  .panel .pbox { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-height: 150px; }
+  .panel h4 { font-size: 15px; margin-bottom: 6px; }
+  .panel .tag { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ink2); margin-bottom: 4px; }
+  .fadein { animation: fin .45s ease both; }
+  @keyframes fin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  pre.data { margin: 0; background: #f7f6f2; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12.5px/1.55 ui-monospace, Consolas, monospace; white-space: pre-wrap; color: #33384a; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.t th { text-align: left; font-size: 11.5px; text-transform: uppercase; color: var(--ink2); padding: 6px 8px; background: #f3f2ec; }
+  table.t td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .up { color: var(--mint-d); font-weight: 700; } .dn { color: var(--rose-d); font-weight: 700; }
+
+  /* ladder */
+  .ladder { display: grid; gap: 10px; }
+  .rung { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; padding: 14px 16px; border: 2px solid; border-radius: 10px; }
+  .rung .n { width: 36px; height: 36px; border-radius: 50%; background: #fff; border: 2px solid currentColor; display: grid; place-items: center; font-weight: 700; }
+  .rung h4 { font-size: 15px; margin-bottom: 2px; }
+  .rung p { font-size: 13.5px; color: var(--ink2); margin: 0; }
+
+  /* site map */
+  .sitemap { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .pg { border: 2px solid; border-radius: 10px; overflow: hidden; background: #fff; }
+  .pg .bar { padding: 6px 12px; font-size: 12px; font-weight: 700; border-bottom: 2px solid; }
+  .pg .body { padding: 10px 12px; font-size: 13px; color: var(--ink2); }
+  .pg .body ul { margin: 4px 0 0; padding-left: 18px; }
+
+  .rr { display: grid; grid-template-columns: 34px 1fr 80px 90px 70px; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; margin-bottom: 6px; font-size: 14px; }
+  .rr.head { background: #f3f2ec; font-size: 11.5px; font-weight: 700; text-transform: uppercase; color: var(--ink2); border: 0; }
+  @media (max-width: 640px) { .rr { grid-template-columns: 30px 1fr 64px; } .rr .hm { display: none; } }
+
+  .call { border-radius: 12px; padding: 16px 20px; border: 2px solid; }
+  .call p:last-child { margin-bottom: 0; }
+  ul.clean { margin: 0; padding-left: 20px; } ul.clean li { margin-bottom: 6px; }
+  svg text { font-family: inherit; }
+  footer { background: #2b2f3a; color: #cfd3dc; padding: 26px 0; font-size: 14px; }
+  @media print { .top { display: none; } .card, .hero { break-inside: avoid; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <a class="brand" href="#ringkasan">Alur Aplikasi End-to-End</a>
+    <nav id="nav" aria-label="Menu halaman">
+      <a href="#ringkasan">Ringkasan</a>
+      <a href="#simulator">Simulator Alur</a>
+      <a href="#coldstart">Cold Start</a>
+      <a href="#fusi">Fusi ML + DL</a>
+      <a href="#genai">GenAI &amp; Guardrail</a>
+      <a href="#sequence">Urutan Panggilan</a>
+      <a href="#halaman">Halaman Aplikasi</a>
+      <a href="#rencana">Rencana</a>
+    </nav>
+  </div>
+</div>
+
+<header class="hero" id="ringkasan">
+  <div class="wrap">
+    <h1>Alur lengkap aplikasi: dari memilih user sampai ringkasan rekomendasi dari GenAI</h1>
+    <p class="lead">Gabungan tiga notebook (<em>Recommender System</em>, <em>DL Sentiment</em>, <em>GenAI RAG</em>) menjadi satu produk. Dokumen ini menjelaskan jalur data, tiga jalur masuk (pemain berpengalaman, riwayat sedikit, <strong>cold start</strong>), pengaman GenAI, dan halaman aplikasi. Seluruh alur ini sudah diimplementasikan (Streamlit); lihat bagian Halaman dan Status pengerjaan.</p>
+    <div class="stats">
+      <div class="stat"><div class="num">1. Recommender</div><div class="lbl">menghasilkan <strong>kandidat</strong> game dan skor, dari riwayat main atau dari preferensi (cold start)</div></div>
+      <div class="stat s-peach"><div class="num">2. DL Sentimen</div><div class="lbl">memberi sinyal <strong>kualitas &amp; risiko</strong> dari ulasan, dipakai untuk re-ranking</div></div>
+      <div class="stat s-mint"><div class="num">3. GenAI (RAG)</div><div class="lbl">hanya <strong>menjelaskan</strong> hasil dengan bahan terbatas; tidak menentukan peringkat</div></div>
+      <div class="stat s-rose"><div class="num">3 jalur masuk</div><div class="lbl">Hybrid · Light (CF + populer) · Cold start</div></div>
+    </div>
+  </div>
+</header>
+
+<!-- ================= SIMULATOR ================= -->
+<section class="band" id="simulator">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Simulator alur: ikuti satu permintaan dari awal sampai akhir</h2>
+      <p>Pilih tipe user, lalu tekan <strong>Putar</strong> atau <strong>Langkah berikutnya</strong>. Node yang tidak dilewati meredup, garis putus-putus oranye menunjukkan data yang sedang berpindah. Semua nama game dan angka di sini adalah <strong>contoh ilustrasi</strong>, bukan hasil model.</p>
+    </div>
+
+    <div class="tabs" id="scTabs" role="tablist">
+      <button role="tab" data-sc="A" aria-selected="true">A · Pemain berpengalaman</button>
+      <button role="tab" data-sc="B" aria-selected="false">B · Riwayat sangat sedikit</button>
+      <button role="tab" data-sc="C" aria-selected="false">C · Cold start (user baru)</button>
+    </div>
+    <div class="ctrl">
+      <button class="btn primary" id="bPlay">▶ Putar</button>
+      <button class="btn" id="bPrev">← Mundur</button>
+      <button class="btn" id="bNext">Langkah berikutnya →</button>
+      <button class="btn" id="bReset">Ulang</button>
+      <span class="stepno" id="stepNo"></span>
+    </div>
+
+    <div class="flowbox"><svg id="flowSvg" viewBox="0 0 930 540" width="100%" role="img" aria-label="Diagram alur aplikasi dari pilih user sampai tampilan hasil"></svg></div>
+
+    <div class="panel">
+      <div class="pbox" id="pInfo"></div>
+      <div class="pbox" id="pData"></div>
+    </div>
+    <p class="note">Garis besar: <strong>1–2</strong> menentukan jalur, <strong>3a/3b/3c</strong> menghasilkan kandidat, <strong>4–6</strong> memperkaya &amp; mengurutkan ulang, <strong>7–8</strong> menyusun penjelasan, <strong>9</strong> menampilkan.</p>
+  </div>
+</section>
+
+<!-- ================= COLD START ================= -->
+<section class="band" id="coldstart">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Cold start: apa yang terjadi bila user tidak punya riwayat</h2>
+      <p>Collaborative filtering butuh riwayat. Tanpa riwayat, user tidak punya "tetangga". Solusinya bukan menolak, tetapi <strong>turun tangga</strong>: pakai metode terbaik yang datanya tersedia, dan <strong>jujur di UI</strong> tentang dasar rekomendasinya.</p>
+    </div>
+
+    <div class="ladder">
+      <div class="rung c-mint"><div class="n">1</div><div><h4>Riwayat cukup → Hybrid penuh (CF + content-based + popularitas)</h4><p>Jalur normal. Pemain serupa (tetangga CF) ikut menyumbang skor. UI: <em>"Berdasarkan game yang kamu mainkan dan pemain bergaya serupa."</em></p></div></div>
+      <div class="rung c-blue"><div class="n">2</div><div><h4>Riwayat sangat sedikit (1–2 game) → Jalur light: User-CF dominan + populer</h4><p>Hasil evaluasi: content-based paling lemah di semua kelompok, dan bobot hybrid biasa kalah dari popularitas saja pada 1–2 game. Bobot light (Pop 0,2 · Content 0,2 · User-CF 0,6) menang signifikan atas keduanya. UI: <em>"Berdasarkan game yang kamu mainkan dan pemain serupa."</em></p></div></div>
+      <div class="rung c-butter"><div class="n">3</div><div><h4>Tanpa riwayat, mau menjawab → Onboarding preferensi</h4><p>User memilih beberapa genre/tag (mis. <em>Co-op, Survival</em>) dan opsional 1–3 game favorit. Skor = <strong>popularitas × (0,1 + porsi tag yang cocok)</strong>; bila ada favorit, separuh skor dari hybrid game favorit. Mencampur kecocokan tag dengan bobot besar justru jauh lebih buruk dari populer saja. UI: <em>"Berdasarkan preferensi yang kamu pilih."</em></p></div></div>
+      <div class="rung c-gray"><div class="n">4</div><div><h4>Tanpa riwayat, tanpa preferensi → Populer &amp; berkualitas</h4><p>Game populer yang <strong>juga lolos filter sentimen</strong> (bukan sekadar ramai, tetapi tidak berisiko refund). UI: <em>"Sedang populer di kalangan pemain Steam."</em></p></div></div>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="call c-peach" style="border-color:var(--peach-d)">
+        <h3>Ambang jalur: hasil evaluasi (Fase 2)</h3>
+        <p class="small">Riwayat user disimulasikan: dari user dengan banyak game, sisakan <em>m</em> game sebagai riwayat dan sembunyikan sisanya (1.100–1.500 user per kelompok, NDCG@10 pada separuh user yang tidak dipakai menuning).</p>
+        <table class="t"><tr><th>m</th><th>Populer</th><th>Content</th><th>Hybrid notebook</th><th>Bobot terpilih</th></tr>
+        <tr><td>1</td><td>0,327</td><td>0,079</td><td>0,301</td><td class="up">0,367 (light)</td></tr>
+        <tr><td>2</td><td>0,319</td><td>0,082</td><td>0,314</td><td class="up">0,367 (light)</td></tr>
+        <tr><td>3</td><td>0,299</td><td>0,084</td><td>0,321</td><td>0,364*</td></tr>
+        <tr><td>5</td><td>0,309</td><td>0,079</td><td>0,285</td><td>0,367*</td></tr>
+        <tr><td>10</td><td>0,303</td><td>0,080</td><td>0,361</td><td>0,379*</td></tr></table>
+        <p class="note">Ambang = 3 game (cold: 0, light: 1–2, hybrid: ≥ 3). * = bobot Pop 0,2 · User-CF 0,6 · Item-CF 0,2; belum dipakai di jalur hybrid karena berbeda dari tuning notebook (keputusan terbuka).</p>
+      </div>
+      <div class="call c-lilac" style="border-color:var(--lilac-d)">
+        <h3>Peran GenAI saat cold start</h3>
+        <p class="small">Gemini boleh membantu <strong>mewawancarai</strong> user ("kamu lebih suka main bareng teman atau sendirian?") dan menerjemahkan jawabannya menjadi tag. Peringkat tetap dihitung oleh recommender, bukan oleh LLM, supaya hasilnya bisa diukur dan diulang.</p>
+      </div>
+    </div>
+
+    <h3 class="mt" style="margin-top:26px">Diagram keputusan</h3>
+    <div class="flowbox"><svg viewBox="0 0 900 330" width="100%" role="img" aria-label="Diagram keputusan jalur rekomendasi berdasarkan riwayat dan preferensi user">
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5b6270"/></marker></defs>
+      <g stroke-width="2">
+        <rect x="10" y="130" width="130" height="56" rx="10" fill="#e2e2e2" stroke="#8a8a8a"/>
+        <text x="75" y="155" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">User dipilih</text>
+        <text x="75" y="173" text-anchor="middle" font-size="11" fill="#5b6270">atau "mulai baru"</text>
+
+        <path d="M230 158 L300 118 L370 158 L300 198 Z" fill="#fbeab0" stroke="#c49a17"/>
+        <text x="300" y="155" text-anchor="middle" font-size="12" font-weight="700" fill="#2b2f3a">Jumlah game</text>
+        <text x="300" y="171" text-anchor="middle" font-size="12" font-weight="700" fill="#2b2f3a">dimainkan?</text>
+
+        <rect x="480" y="14" width="170" height="52" rx="10" fill="#cdeedd" stroke="#3f9d73"/>
+        <text x="565" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">Hybrid penuh</text>
+        <text x="565" y="55" text-anchor="middle" font-size="11" fill="#5b6270">CF + CB + populer</text>
+
+        <rect x="480" y="94" width="170" height="52" rx="10" fill="#cfe3f8" stroke="#4f8ccb"/>
+        <text x="565" y="118" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">Light: User-CF dominan</text>
+        <text x="565" y="135" text-anchor="middle" font-size="11" fill="#5b6270">+ populer, tanpa Item-CF</text>
+
+        <path d="M480 212 L565 180 L650 212 L565 244 Z" fill="#fbeab0" stroke="#c49a17"/>
+        <text x="565" y="216" text-anchor="middle" font-size="12" font-weight="700" fill="#2b2f3a">Ada preferensi?</text>
+
+        <rect x="720" y="170" width="170" height="52" rx="10" fill="#f8d3e1" stroke="#cb5f92"/>
+        <text x="805" y="193" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">Populer × tag pilihan</text>
+        <text x="805" y="210" text-anchor="middle" font-size="11" fill="#5b6270">(+ favorit → hybrid)</text>
+
+        <rect x="480" y="274" width="170" height="52" rx="10" fill="#e2e2e2" stroke="#8a8a8a"/>
+        <text x="565" y="298" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">Populer + lolos sentimen</text>
+        <text x="565" y="315" text-anchor="middle" font-size="11" fill="#5b6270">jalur paling dasar</text>
+      </g>
+      <g stroke="#5b6270" stroke-width="2" fill="none" marker-end="url(#ah)">
+        <path d="M140 158 L228 158"/>
+        <path d="M300 118 C300 40 380 40 478 40"/>
+        <path d="M370 158 C420 158 430 120 478 120"/>
+        <path d="M300 198 C300 212 380 212 478 212"/>
+        <path d="M650 212 L718 196"/>
+        <path d="M565 244 L565 272"/>
+      </g>
+      <g font-size="11" font-weight="700" fill="#2b2f3a">
+        <text x="330" y="52">cukup</text>
+        <text x="388" y="132">1–2 game</text>
+        <text x="352" y="228">0 game</text>
+        <text x="656" y="192">ya</text>
+        <text x="572" y="262">tidak</text>
+      </g>
+    </svg></div>
+  </div>
+</section>
+
+<!-- ================= FUSI ================= -->
+<section class="band" id="fusi">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Fusi Recommender + Sentimen DL (re-ranking)</h2>
+      <p>Recommender menjawab "game apa yang cocok", sentimen menjawab "apakah game itu layak dan aman dibeli". Keduanya digabung <strong>sebelum</strong> GenAI, sehingga LLM menerima daftar yang sudah final. Rumus dari notebook GenAI bagian 4: <code>skor akhir = 0,70 × skor ML + 0,30 × sentimen − penalti</code> (penalti 0,22 untuk High Risk, 0,08 untuk Medium Risk). Tabel di bawah hanya ilustrasi arah perubahan.</p>
+    </div>
+
+    <div class="rr head"><div>#</div><div>Game (contoh)</div><div>Skor ML</div><div class="hm">Sentimen</div><div>Posisi baru</div></div>
+    <div class="rr"><div>1</div><div>Game A (ramai, risiko refund tinggi)</div><div>0,92</div><div class="hm"><span class="pill c-rose">risiko tinggi</span></div><div class="dn">↓ 4</div></div>
+    <div class="rr"><div>2</div><div>Game B (ulasan sangat positif)</div><div>0,88</div><div class="hm"><span class="pill c-mint">positif</span></div><div class="up">↑ 1</div></div>
+    <div class="rr"><div>3</div><div>Game C (ulasan campuran)</div><div>0,85</div><div class="hm"><span class="pill c-butter">campuran</span></div><div>–</div></div>
+    <div class="rr"><div>4</div><div>Game D (belum ada data ulasan)</div><div>0,83</div><div class="hm"><span class="pill c-gray">tanpa data</span></div><div>–</div></div>
+
+    <div class="grid g2 mt">
+      <div class="box c-gray" style="border-color:var(--gray-d)">
+        <h4>Game tanpa skor sentimen (cakupan terbatas)</h4>
+        <p>Model DL baru menilai sebagian katalog. Aturannya (sesuai notebook): sentimen diisi dari <strong>rasio ulasan historis</strong> di katalog (atau 0,75 bila kosong), tanpa penalti; game <strong>tetap tampil</strong> dengan label "hanya data historis". Jangan dibuang, jangan diisi karangan LLM.</p>
+      </div>
+      <div class="box c-peach" style="border-color:var(--peach-d)">
+        <h4>Cara membuktikan fusi berguna</h4>
+        <p>Di halaman breakdown, tampilkan NDCG@10 dengan dan tanpa re-ranking. Bila akurasi tidak naik, posisikan sebagai fitur <em>keamanan &amp; kualitas</em> (menekan rekomendasi berisiko), bukan fitur akurasi.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= GENAI ================= -->
+<section class="band" id="genai">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Lapisan GenAI: apa yang boleh dan tidak boleh</h2>
+      <p>Di atas kertas "gabungkan semua lalu serahkan ke LLM" terlihat mudah. Risikonya halusinasi, biaya, dan lambat. Karena itu kontraknya dibuat ketat.</p>
+    </div>
+
+    <div class="grid g3">
+      <div class="box c-mint" style="border-color:var(--mint-d)">
+        <h4>Input yang diberikan</h4>
+        <ul class="clean"><li>Top 5–10 game final beserta skor</li><li>Skor sentimen &amp; status refund risk</li><li>Maks. 2 kutipan ulasan positif + 2 negatif per game</li><li>Deskripsi singkat &amp; spesifikasi PC</li><li>Jalur yang dipakai (hybrid / CB / cold start)</li></ul>
+      </div>
+      <div class="box c-rose" style="border-color:var(--rose-d)">
+        <h4>Aturan prompt (guardrail)</h4>
+        <ul class="clean"><li>Jawab <strong>hanya</strong> dari data yang diberikan</li><li>Data tidak ada → tulis "tidak tersedia", bukan menebak</li><li>Tidak boleh menambah atau mengganti game</li><li>Tidak boleh mengubah urutan</li><li>Wajib menyebut jalur ("berdasarkan preferensi", dst.)</li></ul>
+      </div>
+      <div class="box c-blue" style="border-color:var(--blue-d)">
+        <h4>Output terstruktur (JSON)</h4>
+<pre class="data">{
+ "ringkasan": "2–3 kalimat",
+ "rekomendasi": [
+  {"appid": 570,
+   "alasan": "...",
+   "catatan_risiko": "..."}
+ ],
+ "catatan_data": "mis. 2 game
+   belum punya data ulasan"
+}</pre>
+      </div>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="card">
+        <h3>Kecepatan &amp; biaya</h3>
+        <ul class="clean small">
+          <li><strong>Cache</strong> ringkasan per (user, jalur, versi artefak). Memilih ulang user yang sama tidak memanggil API.</li>
+          <li><strong>Pra-hitung</strong> ringkasan untuk beberapa user demo, jadi presentasi tidak bergantung pada jaringan.</li>
+          <li><strong>Batasi input</strong>: top-N kecil dan kutipan dipangkas.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Bila Gemini gagal</h3>
+        <ul class="clean small">
+          <li>Kartu rekomendasi <strong>tetap tampil</strong> (data murni dari recommender + sentimen).</li>
+          <li>Ringkasan diganti templat statis: "Ringkasan AI tidak tersedia, berikut daftar rekomendasi."</li>
+          <li>Validasi JSON; bila rusak, ulangi sekali lalu jatuh ke templat.</li>
+          <li>Cek bahwa setiap <code>appid</code> di output ada di daftar input.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SEQUENCE ================= -->
+<section class="band" id="sequence">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Urutan panggilan saat user menekan "Tampilkan rekomendasi"</h2>
+      <p>Hanya langkah 7–8 yang memanggil layanan eksternal (Gemini). Semua lainnya membaca artefak lokal yang sudah dibuat offline, sehingga cepat.</p>
+    </div>
+    <div class="flowbox"><svg viewBox="0 0 930 470" width="100%" role="img" aria-label="Diagram urutan panggilan antar komponen aplikasi">
+      <defs><marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2b2f3a"/></marker></defs>
+      <g font-size="12.5" font-weight="700" text-anchor="middle" fill="#2b2f3a">
+        <rect x="10" y="8" width="120" height="34" rx="8" fill="#e2e2e2" stroke="#8a8a8a" stroke-width="2"/><text x="70" y="30">UI (Streamlit)</text>
+        <rect x="170" y="8" width="120" height="34" rx="8" fill="#fbeab0" stroke="#c49a17" stroke-width="2"/><text x="230" y="30">pipeline.py</text>
+        <rect x="330" y="8" width="130" height="34" rx="8" fill="#cfe3f8" stroke="#4f8ccb" stroke-width="2"/><text x="395" y="30">Recommender</text>
+        <rect x="500" y="8" width="130" height="34" rx="8" fill="#cdeedd" stroke="#3f9d73" stroke-width="2"/><text x="565" y="30">Sentimen (parquet)</text>
+        <rect x="670" y="8" width="110" height="34" rx="8" fill="#ddd5f6" stroke="#7b66c9" stroke-width="2"/><text x="725" y="30">Indeks RAG</text>
+        <rect x="820" y="8" width="100" height="34" rx="8" fill="#f8d3e1" stroke="#cb5f92" stroke-width="2"/><text x="870" y="30">Gemini</text>
+      </g>
+      <g stroke="#b9b5a8" stroke-width="1.5" stroke-dasharray="4 4">
+        <line x1="70" y1="42" x2="70" y2="460"/><line x1="230" y1="42" x2="230" y2="460"/><line x1="395" y1="42" x2="395" y2="460"/>
+        <line x1="565" y1="42" x2="565" y2="460"/><line x1="725" y1="42" x2="725" y2="460"/><line x1="870" y1="42" x2="870" y2="460"/>
+      </g>
+      <g stroke="#2b2f3a" stroke-width="2" fill="none" marker-end="url(#sa)">
+        <path d="M70 70 L226 70"/>
+        <path d="M230 106 L391 106"/>
+        <path d="M395 142 L234 142" stroke-dasharray="6 4"/>
+        <path d="M230 178 L561 178"/>
+        <path d="M565 214 L234 214" stroke-dasharray="6 4"/>
+        <path d="M230 250 L721 250"/>
+        <path d="M725 286 L234 286" stroke-dasharray="6 4"/>
+        <path d="M230 322 L866 322"/>
+        <path d="M870 358 L234 358" stroke-dasharray="6 4"/>
+        <path d="M230 394 L74 394" stroke-dasharray="6 4"/>
+      </g>
+      <g font-size="12" fill="#2b2f3a">
+        <text x="78" y="62">1 · user_id / "mulai baru" + preferensi</text>
+        <text x="238" y="98">2 · tentukan jalur, minta kandidat</text>
+        <text x="240" y="134">3 · top-50 kandidat + skor ML</text>
+        <text x="238" y="170">4 · ambil skor sentimen per appid</text>
+        <text x="300" y="206">5 · skor DL, refund risk, kutipan</text>
+        <text x="238" y="242">6 · re-rank → top-10, ambil konteks game</text>
+        <text x="300" y="278">7 · deskripsi, spek PC, banner</text>
+        <text x="238" y="314">8 · prompt (data terbatas) · cek cache dulu</text>
+        <text x="520" y="350">9 · JSON: ringkasan + alasan</text>
+        <text x="84" y="386">10 · kartu game + ringkasan</text>
+      </g>
+      <g font-size="11" fill="#5b6270"><text x="10" y="440">Garis putus-putus = respons. Langkah 8–9 adalah satu-satunya panggilan jaringan.</text></g>
+    </svg></div>
+  </div>
+</section>
+
+<!-- ================= HALAMAN ================= -->
+<section class="band" id="halaman">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Halaman aplikasi: satu halaman utama, lima halaman breakdown</h2>
+      <p>Halaman utama untuk pengguna akhir. Halaman lain membuktikan tiap komponen bekerja, dengan grafik dan metrik yang sebagian besar dipindah dari notebook.</p>
+    </div>
+    <div class="sitemap">
+      <div class="pg" style="border-color:var(--blue-d)"><div class="bar c-blue">Beranda · Rekomendasi</div><div class="body"><ul><li>Pilih user / "mulai baru"</li><li>Onboarding genre (cold start)</li><li>Riwayat singkat &amp; pemain serupa</li><li>Ringkasan GenAI</li><li>Kartu top-10 + badge sentimen</li></ul></div></div>
+      <div class="pg" style="border-color:var(--mint-d)"><div class="bar c-mint">Recommender</div><div class="body"><ul><li>Baseline vs CF vs CB vs Hybrid</li><li>NDCG@10 + selang kepercayaan</li><li>Ablasi komponen</li><li>Evaluasi per kelompok jumlah game</li></ul></div></div>
+      <div class="pg" style="border-color:var(--peach-d)"><div class="bar c-peach">Sentimen DL</div><div class="body"><ul><li>Perbandingan model</li><li>Confusion matrix</li><li>Sentimen &amp; refund risk per game</li></ul></div></div>
+      <div class="pg" style="border-color:var(--lilac-d)"><div class="bar c-lilac">GenAI &amp; RAG</div><div class="body"><ul><li>Bahan konteks per game</li><li>Prompt &amp; guardrail</li><li>Uji anti-halusinasi</li></ul></div></div>
+      <div class="pg" style="border-color:var(--rose-d)"><div class="bar c-rose">Cold Start</div><div class="body"><ul><li>Tangga fallback 1–4</li><li>Skor per kelompok riwayat</li><li>Demo user kosong</li></ul></div></div>
+      <div class="pg" style="border-color:var(--butter-d)"><div class="bar c-butter">Tanya Jawab</div><div class="body"><ul><li>Chat: "mana yang jalan di RAM 8 GB?"</li><li>Cakupan: 10 rekomendasi, atau seluruh katalog lewat RAG (kueri Indonesia diperluas ke istilah Inggris)</li><li>Jawaban hanya dari data; bila tak ada: "tidak tersedia"; appid karangan ditolak; tanpa kunci Gemini tampil data saja</li></ul></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RENCANA ================= -->
+<section class="band" id="rencana">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Status pengerjaan &amp; keputusan</h2>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Urutan pengerjaan (semua selesai)</h3>
+        <ol class="small" style="margin:0;padding-left:20px">
+          <li>✓ Ekspor <code>recommender.joblib</code> dan bungkus <code>recommend(user_id, k)</code> dari Recommender_System2.</li>
+          <li>✓ Tambahkan <code>recommend_from_preferences(tags, favorit)</code> untuk cold start.</li>
+          <li>✓ Ganti <code>contoh_kandidat</code> di notebook GenAI dengan panggilan nyata.</li>
+          <li>✓ <code>pipeline.ask()</code> → JSON terstruktur + cache + fallback.</li>
+          <li>✓ Halaman Beranda (Streamlit), empat halaman breakdown, dan Tanya Jawab di bagian bawah Beranda (<code>pipeline.ask_question()</code>).</li>
+          <li>✓ Evaluasi jalur &amp; bobot cold start per ukuran riwayat (<code>scripts/03_eval_routes.py</code>). Evaluasi NDCG end-to-end dengan/tanpa re-ranking belum dibuat.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Keputusan</h3>
+        <ul class="clean small">
+          <li><strong>Sumber user:</strong> diputuskan: hanya user dataset, ditambah mode "Mulai baru" (cold start).</li>
+          <li><strong>"Teman":</strong> dataset tidak punya data pertemanan. Diputuskan: tampilkan <em>pemain serupa</em> (tetangga CF).</li>
+          <li><strong>Ambang riwayat:</strong> 0 game = cold start, 1–2 = light, ≥3 = hybrid (bobot notebook dipertahankan). Masih terbuka: apakah bobot hybrid layak disetel ulang.</li>
+          <li><strong>Cakupan sentimen:</strong> masih 346 game; sisanya berlabel "Historical Only". Masih terbuka: diperluas atau tidak.</li>
+          <li><strong>Antarmuka:</strong> Streamlit (selesai); FastAPI bila perlu dipakai klien lain.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Dokumen alur aplikasi (dirancang sebelum implementasi, diperbarui setelah implementasi) · menggabungkan <code>Recommender_System2.ipynb</code>, <code>DL_Sentiment_Pipeline.ipynb</code>, dan <code>GenAI_RAG_Pipeline.ipynb</code>. Nama game dan angka pada simulator adalah ilustrasi.</div>
+</footer>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg';
+
+  /* ---------- scroll-spy nav ---------- */
+  var links = document.querySelectorAll('#nav a');
+  var secs = [].map.call(links, function (a) { return document.querySelector(a.getAttribute('href')); });
+  function spy() {
+    var y = window.scrollY + 120, cur = 0;
+    secs.forEach(function (s, i) { if (s && s.offsetTop <= y) cur = i; });
+    [].forEach.call(links, function (a, i) { a.classList.toggle('active', i === cur); });
+  }
+  window.addEventListener('scroll', spy, { passive: true }); spy();
+
+  /* ---------- diagram ---------- */
+  var COL = {
+    gray: ['#e2e2e2', '#8a8a8a'], butter: ['#fbeab0', '#c49a17'], blue: ['#cfe3f8', '#4f8ccb'], lilac: ['#ddd5f6', '#7b66c9'],
+    rose: ['#f8d3e1', '#cb5f92'], mint: ['#cdeedd', '#3f9d73'], peach: ['#fddcc8', '#db7a3f']
+  };
+  var N = {
+    input:  { x: 10,  y: 200, c: 'gray',   t: '1 · Pilih user',          s: 'ID, nama, atau baru' },
+    check:  { x: 200, y: 200, c: 'butter', t: '2 · Cek riwayat',         s: 'berapa game dimainkan?' },
+    hyb:    { x: 390, y: 60,  c: 'mint',   t: '3a · Hybrid CF+CB',       s: 'riwayat cukup' },
+    light:  { x: 390, y: 200, c: 'blue',   t: '3b · Light: CF + populer', s: 'riwayat 1–2 game' },
+    cold:   { x: 390, y: 340, c: 'rose',   t: '3c · Cold start',         s: 'populer × tag pilihan' },
+    cand:   { x: 580, y: 200, c: 'blue',   t: '4 · Kandidat top-50',     s: 'skor ML + alasan' },
+    sent:   { x: 10,  y: 450, c: 'mint',   t: '5 · Gabung sentimen',     s: 'skor DL, risiko refund' },
+    rerank: { x: 200, y: 450, c: 'peach',  t: '6 · Re-ranking',          s: 'ML × sentimen → top-10' },
+    rag:    { x: 390, y: 450, c: 'lilac',  t: '7 · Susun konteks RAG',   s: 'deskripsi, spek, kutipan' },
+    gen:    { x: 580, y: 450, c: 'rose',   t: '8 · Gemini',              s: 'ringkasan + alasan' },
+    ui:     { x: 770, y: 450, c: 'gray',   t: '9 · Tampil di UI',        s: 'kartu + ringkasan' }
+  };
+  var E = {
+    e1:  'M160 228 L200 228',
+    e2a: 'M350 228 C370 228 370 88 390 88',
+    e2b: 'M350 228 L390 228',
+    e2c: 'M350 228 C370 228 370 368 390 368',
+    e3a: 'M540 88 C560 88 560 228 580 228',
+    e3b: 'M540 228 L580 228',
+    e3c: 'M540 368 C560 368 560 228 580 228',
+    e4:  'M655 256 L655 425 L85 425 L85 450',
+    e5:  'M160 478 L200 478',
+    e6:  'M350 478 L390 478',
+    e7:  'M540 478 L580 478',
+    e8:  'M730 478 L770 478'
+  };
+  var svg = $('flowSvg');
+  function el(tag, attrs, parent) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  var defs = el('defs', {}, svg);
+  var mk = el('marker', { id: 'fa', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' }, defs);
+  el('path', { d: 'M0 0L10 5L0 10z', fill: '#5b6270' }, mk);
+  var edgeEls = {}, nodeEls = {};
+  Object.keys(E).forEach(function (k) { edgeEls[k] = el('path', { d: E[k], 'class': 'ed', 'marker-end': 'url(#fa)' }, svg); });
+  Object.keys(N).forEach(function (k) {
+    var n = N[k], g = el('g', { 'class': 'nd' }, svg);
+    el('rect', { x: n.x, y: n.y, width: 150, height: 56, rx: 10, fill: COL[n.c][0], stroke: COL[n.c][1], 'stroke-width': 2, 'class': 'nr' }, g);
+    var t1 = el('text', { x: n.x + 75, y: n.y + 24, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill: '#2b2f3a' }, g); t1.textContent = n.t;
+    var t2 = el('text', { x: n.x + 75, y: n.y + 42, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#5b6270' }, g); t2.textContent = n.s;
+    nodeEls[k] = g;
+  });
+  var lab = el('text', { x: 10, y: 14, 'font-size': 11, fill: '#5b6270' }, svg); lab.textContent = 'Jalur masuk (3a / 3b / 3c) dipilih otomatis di langkah 2';
+  var lab2 = el('text', { x: 10, y: 440, 'font-size': 11, fill: '#5b6270' }, svg); lab2.textContent = '';
+  var dot = el('circle', { r: 6, 'class': 'dot', cx: -20, cy: -20 }, svg);
+
+  /* ---------- skenario ---------- */
+  function tbl(rows) {
+    var h = '<table class="t"><tr><th>Game (contoh)</th><th>Skor ML</th><th>Sentimen</th><th>Catatan</th></tr>';
+    rows.forEach(function (r) { h += '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + '</td><td>' + (r[3] || '') + '</td></tr>'; });
+    return h + '</table>';
+  }
+  var SC = {
+    A: { path: 'hyb', edgeIn: 'e2a', edgeOut: 'e3a', label: 'Pemain berpengalaman (contoh: 47 game)', basis: 'berdasarkan game yang kamu mainkan dan pemain bergaya serupa' },
+    B: { path: 'light', edgeIn: 'e2b', edgeOut: 'e3b', label: 'Riwayat sangat sedikit (contoh: 1 game)', basis: 'berdasarkan game yang kamu mainkan dan pemain serupa' },
+    C: { path: 'cold', edgeIn: 'e2c', edgeOut: 'e3c', label: 'User baru, tanpa riwayat', basis: 'berdasarkan preferensi yang kamu pilih' }
+  };
+  var CAND = {
+    A: [['Left 4 Dead 2', '0,91', '92% positif', ''], ['Garry\'s Mod', '0,87', '94% positif', ''], ['Portal 2', '0,84', '96% positif', ''], ['Game X', '0,83', 'risiko refund tinggi', 'ramai, ulasan negatif'], ['The Forest', '0,80', '90% positif', '']],
+    B: [['Counter-Strike: Source', '0,74', '88% positif', 'game serupa'], ['Day of Defeat: Source', '0,70', 'tanpa data ulasan', 'tetap tampil'], ['Team Fortress 2', '0,68', '93% positif', 'populer'], ['Game Y', '0,61', 'campuran', '']],
+    C: [['The Forest', '0,72', '90% positif', 'tag: Survival, Co-op'], ['Don\'t Starve Together', '0,69', 'tanpa data ulasan', 'tag: Survival, Co-op'], ['Terraria', '0,66', '97% positif', 'tag: Santai, Co-op'], ['Game Z', '0,60', 'risiko refund tinggi', 'tag cocok, kualitas rendah']]
+  };
+  var RR = {
+    A: [['Left 4 Dead 2', '#1'], ['Garry\'s Mod', '#2 (naik)'], ['Portal 2', '#3 (naik)'], ['The Forest', '#4 (naik)'], ['Game X', '#5 (turun dari #4)']],
+    B: [['Counter-Strike: Source', '#1'], ['Team Fortress 2', '#2 (naik)'], ['Day of Defeat: Source', '#3 (netral, tanpa data)'], ['Game Y', '#4']],
+    C: [['Terraria', '#1 (naik)'], ['The Forest', '#2'], ['Don\'t Starve Together', '#3 (netral, tanpa data)'], ['Game Z', '#4 (turun)']]
+  };
+  function steps(k) {
+    var s = SC[k];
+    var inputData = {
+      A: '<pre class="data">{ "user_id": 8814 }\nriwayat: 47 game, ≥ 1 dengan jam main tinggi</pre>',
+      B: '<pre class="data">{ "user_id": 3302 }\nriwayat: 1 game (Counter-Strike, 12 jam)</pre>',
+      C: '<pre class="data">{ "user_id": null, "mulai_baru": true,\n  "preferensi": ["Co-op","Survival","Santai"],\n  "favorit": [] }</pre>'
+    }[k];
+    var checkTxt = {
+      A: 'Riwayat <strong>cukup</strong> → jalur <strong>3a Hybrid penuh</strong>. Ambang ditetapkan dari evaluasi per kelompok jumlah game.',
+      B: 'Hanya <strong>1–2 game</strong> → jalur <strong>3b Light</strong> (User-CF dominan + populer). Bobot ini menang atas hybrid biasa dan atas popularitas saja pada evaluasi.',
+      C: '<strong>0 game</strong> → jalur <strong>3c Cold start</strong>. Ada tag pilihan → populer × kecocokan tag; bila kosong → populer.'
+    }[k];
+    var genTxt = {
+      A: 'LLM menulis ringkasan dan alasan <strong>hanya dari data</strong> yang dikirim. Game X diberi catatan risiko.',
+      B: 'Ringkasan menyebut bahwa rekomendasi berbasis <strong>kemiripan dengan satu game</strong>, dan satu game "tanpa data ulasan".',
+      C: 'Ringkasan menyebut jujur bahwa ini <strong>berdasarkan preferensi</strong>, bukan riwayat bermain.'
+    }[k];
+    var json = '{\n "ringkasan": "Kamu menyukai ' + (k === 'C' ? 'game co-op santai' : 'game tim kompetitif') + '. ...",\n "rekomendasi": [\n  {"appid": 0, "alasan": "...", "catatan_risiko": "..."},\n  ...\n ],\n "catatan_data": "' + (k === 'A' ? '1 game berisiko refund ditandai' : '1 game belum punya data ulasan') + '"\n}';
+    var tracks = {
+      A: 'Skor = gabungan 4 komponen (Pop 0,2 · Content 0,2 · User-CF 0,2 · Item-CF 0,4), bobot hasil tuning notebook.',
+      B: 'Skor = Popularitas 0,2 + Content 0,2 + User-CF 0,6 (bobot dipilih dari evaluasi riwayat 1–2 game).',
+      C: 'Skor = popularitas × (0,1 + porsi tag pilihan yang cocok); bila ada game favorit, separuh skor dari hybrid game favorit.'
+    }[k];
+    return [
+      { n: ['input'], e: null, ttl: 'Pilih user', txt: 'Pengguna memilih user dari daftar (ID atau nama), atau menekan <strong>"Mulai baru"</strong> dan mengisi preferensi. Skenario: <em>' + s.label + '</em>.', data: inputData, dl: 'Input dari UI' },
+      { n: ['input', 'check'], e: 'e1', ttl: 'Cek riwayat & tentukan jalur', txt: checkTxt, data: '<pre class="data">jumlah_game = ' + { A: '47', B: '1', C: '0' }[k] + '\njalur      = ' + { A: 'hybrid_penuh', B: 'content_dominan', C: 'cold_start' }[k] + '</pre>', dl: 'Keputusan routing' },
+      { n: ['input', 'check', s.path], e: s.edgeIn, ttl: 'Hasilkan kandidat', txt: tracks, data: '<pre class="data">minta top-50 kandidat\n(bukan top-10, agar re-ranking\n punya ruang bergerak)</pre>', dl: 'Permintaan ke recommender' },
+      { n: ['input', 'check', s.path, 'cand'], e: s.edgeOut, ttl: 'Kandidat top-50 + skor ML', txt: 'Keluaran recommender: daftar game, skor, dan alasan singkat. Ini <strong>satu-satunya sumber peringkat</strong>. Berikut cuplikan 4–5 teratas.', data: tbl(CAND[k].map(function (r) { return [r[0], r[1], '<span class="muted">belum digabung</span>', '']; })), dl: 'Kandidat mentah' },
+      { n: ['cand', 'sent'], e: 'e4', ttl: 'Gabung skor sentimen DL', txt: 'Setiap kandidat dicari di <code>game_sentiment_summary.parquet</code>. Yang tidak ada diberi <strong>faktor netral</strong> dan label "belum ada data ulasan", tidak dibuang.', data: tbl(CAND[k]), dl: 'Kandidat + sentimen' },
+      { n: ['sent', 'rerank'], e: 'e5', ttl: 'Re-ranking: ML × sentimen', txt: 'Skor ML disesuaikan faktor sentimen (rumus mengikuti notebook GenAI bagian 4). Game berisiko refund turun, game berulasan kuat naik. Ambil <strong>top-10</strong> akhir.', data: '<table class="t"><tr><th>Posisi akhir</th><th>Game</th></tr>' + RR[k].map(function (r) { return '<tr><td>' + r[1] + '</td><td>' + r[0] + '</td></tr>'; }).join('') + '</table>', dl: 'Daftar final (urutan terkunci)' },
+      { n: ['rerank', 'rag'], e: 'e6', ttl: 'Susun konteks RAG', txt: 'Untuk tiap game final diambil: deskripsi singkat, spesifikasi PC, dan maksimal 2 kutipan ulasan positif + 2 negatif. Konteks <strong>dibatasi</strong> demi biaya dan akurasi.', data: '<pre class="data">game: ...\ndeskripsi: ...\nspek_min: RAM 4 GB ...\nkutipan_pos: [..2..]\nkutipan_neg: [..2..]\njalur: ' + s.basis + '</pre>', dl: 'Paket konteks per game' },
+      { n: ['rag', 'gen'], e: 'e7', ttl: 'Gemini menulis ringkasan', txt: genTxt + ' Cek <strong>cache</strong> dulu: kunci = (user/preferensi, jalur, versi artefak).', data: '<pre class="data">' + json.replace(/</g, '&lt;') + '</pre>', dl: 'Output terstruktur (JSON)' },
+      { n: ['gen', 'ui'], e: 'e8', ttl: 'Tampil di UI', txt: 'Validasi JSON dan cek tiap <code>appid</code> ada di daftar input. Tampilkan <strong>ringkasan</strong> di atas, lalu <strong>kartu game</strong> (banner, skor, badge sentimen, alasan). Dasar rekomendasi ditulis jelas: <em>"' + s.basis + '"</em>. Bila Gemini gagal, kartu tetap tampil dengan templat statis.', data: '<div class="rr head" style="grid-template-columns:30px 1fr 90px"><div>#</div><div>Kartu rekomendasi</div><div>Badge</div></div>' + RR[k].map(function (r, i) { return '<div class="rr" style="grid-template-columns:30px 1fr 90px"><div>' + (i + 1) + '</div><div>' + r[0] + '</div><div class="small muted">' + CAND[k].filter(function (c) { return c[0] === r[0]; }).map(function (c) { return c[2]; })[0] + '</div></div>'; }).join(''), dl: 'Tampilan akhir' }
+    ];
+  }
+
+  var cur = 'A', idx = 0, ST = steps('A'), timer = null, raf = 0;
+  function render() {
+    var st = ST[idx];
+    Object.keys(nodeEls).forEach(function (k) {
+      var on = false, now = false;
+      for (var i = 0; i <= idx; i++) if (ST[i].n.indexOf(k) > -1) on = true;
+      if (st.n[st.n.length - 1] === k) now = true;
+      nodeEls[k].setAttribute('class', 'nd' + (on ? ' on' : '') + (now ? ' cur' : ''));
+      nodeEls[k].firstChild.setAttribute('stroke-width', now ? 3.5 : 2);
+    });
+    var done = {};
+    for (var i = 0; i <= idx; i++) if (ST[i].e) done[ST[i].e] = true;
+    Object.keys(edgeEls).forEach(function (k) {
+      var c = 'ed' + (done[k] ? ' on' : '') + (st.e === k ? ' cur' : '');
+      edgeEls[k].setAttribute('class', c);
+    });
+    $('pInfo').innerHTML = '<div class="fadein"><div class="tag">Langkah ' + (idx + 1) + ' dari ' + ST.length + '</div><h4>' + st.ttl + '</h4><p class="small" style="margin:0">' + st.txt + '</p></div>';
+    $('pData').innerHTML = '<div class="fadein"><div class="tag">Data yang mengalir · ' + st.dl + '</div>' + st.data + '</div>';
+    $('stepNo').textContent = 'Langkah ' + (idx + 1) + ' / ' + ST.length;
+    $('bPrev').disabled = idx === 0; $('bNext').disabled = idx === ST.length - 1;
+    moveDot(st.e);
+  }
+  function moveDot(ek) {
+    cancelAnimationFrame(raf);
+    if (!ek) { dot.setAttribute('cx', -20); dot.setAttribute('cy', -20); return; }
+    var p = edgeEls[ek], L = p.getTotalLength(), t0 = null;
+    function f(ts) {
+      if (t0 === null) t0 = ts;
+      var q = Math.min((ts - t0) / 900, 1), pt = p.getPointAtLength(L * q);
+      dot.setAttribute('cx', pt.x); dot.setAttribute('cy', pt.y);
+      if (q < 1) raf = requestAnimationFrame(f);
+    }
+    raf = requestAnimationFrame(f);
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } $('bPlay').textContent = '▶ Putar'; }
+  function play() {
+    if (timer) { stop(); return; }
+    if (idx === ST.length - 1) idx = 0;
+    render(); $('bPlay').textContent = '⏸ Jeda';
+    timer = setInterval(function () { if (idx < ST.length - 1) { idx++; render(); } else stop(); }, 2800);
+  }
+  $('bPlay').onclick = play;
+  $('bNext').onclick = function () { stop(); if (idx < ST.length - 1) { idx++; render(); } };
+  $('bPrev').onclick = function () { stop(); if (idx > 0) { idx--; render(); } };
+  $('bReset').onclick = function () { stop(); idx = 0; render(); };
+  [].forEach.call(document.querySelectorAll('#scTabs button'), function (b) {
+    b.onclick = function () {
+      stop(); cur = b.getAttribute('data-sc'); ST = steps(cur); idx = 0;
+      [].forEach.call(document.querySelectorAll('#scTabs button'), function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+      render();
+    };
+  });
+  render();
+})();
+</script>
+</body>
+</html>
