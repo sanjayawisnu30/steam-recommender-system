@@ -19,6 +19,10 @@ def check(nama, cond, detail=""):
     print(f"{'OK  ' if cond else 'GAGAL'} {nama}" + (f"  [{detail}]" if detail and not cond else ""))
 
 
+def radio(at, label):
+    return next(r for r in at.radio if r.label == label)
+
+
 def errors(at):
     return [str(e.value) for e in at.exception]
 
@@ -40,10 +44,24 @@ def main():
     check("user berriwayat: hasil 10 kartu, jalur hybrid", not at.exception and len(h["kartu"]) == 10 and h["jalur"] == "hybrid", str(errors(at)))
     check("ringkasan memakai templat (GenAI dimatikan di uji, tanpa jaringan)", h["sumber_ringkasan"] == "fallback")
 
+    # 2b. Tanya Jawab di Beranda, cakupan rekomendasi lalu katalog (GenAI dimatikan -> tanpa jaringan)
+    check("ringkasan fallback memuat tema & sorotan paling_cocok", bool(h["tema"]) and "paling_cocok" in h["sorotan"])
+    at.chat_input[0].set_value("Game mana yang berisiko dan apa keluhan pemainnya?").run()
+    chat = at.session_state["chat"]
+    check("Tanya Jawab rekomendasi: 1 jawaban fallback, konteks = 10 kartu, tanpa galat",
+          not at.exception and len(chat) == 1 and chat[0]["r"]["cakupan"] == "rekomendasi" and len(chat[0]["r"]["game_konteks"]) == 10, str(errors(at)))
+    radio(at, "Cakupan data").set_value("Seluruh katalog").run()
+    at.chat_input[0].set_value("Game horor yang bisa dimainkan sendiri").run()
+    chat = at.session_state["chat"]
+    check("Tanya Jawab katalog: jawaban dari data (5 game konteks), tanpa galat",
+          not at.exception and len(chat) == 2 and chat[1]["r"]["cakupan"] == "katalog" and len(chat[1]["r"]["game_konteks"]) == 5, str(errors(at)))
+    radio(at, "Cakupan data").set_value("Rekomendasi ini").run()
+
     # 3. user 1-2 game
     at.selectbox[0].select("Riwayat sangat sedikit (1–2 game)").run()
     at.button[0].click().run()
     check("user 1-2 game: jalur light", not at.exception and at.session_state["hasil"]["jalur"] == "light", str(errors(at)))
+    check("rekomendasi baru mengosongkan percakapan lama", at.session_state["chat"] == [])
 
     # 4. ketik ID tak dikenal -> pesan galat jelas, bukan crash
     at.text_input[0].set_value("1").run()
@@ -51,7 +69,7 @@ def main():
     at.text_input[0].set_value("").run()
 
     # 5. cold start dari tag + game favorit
-    at.radio[0].set_value("Mulai baru (cold start)").run()
+    radio(at, "Siapa penggunanya?").set_value("Mulai baru (cold start)").run()
     at.multiselect[0].set_value(["Co-op", "Survival"]).run()
     at.multiselect[1].set_value(["Portal 2"]).run()
     at.button[0].click().run()
@@ -69,15 +87,6 @@ def main():
     for f in sorted((ROOT / "pages").glob("*.py")):
         pg = AppTest.from_file(str(f), default_timeout=120).run()
         check(f"halaman {f.name} tampil tanpa galat", not pg.exception, str(errors(pg)))
-
-    # 8. Tanya Jawab (GenAI dimatikan -> tanpa panggilan jaringan)
-    qa = AppTest.from_file(str(ROOT / "pages" / "5_Tanya_Jawab.py"), default_timeout=120).run()
-    qa.radio[0].set_value("Seluruh katalog").run()
-    qa.toggle[0].set_value(False).run()
-    qa.chat_input[0].set_value("Game horor yang bisa dimainkan sendiri").run()
-    chat = qa.session_state["chat"]
-    check("Tanya Jawab katalog (tanpa GenAI): 1 jawaban dari data, tanpa galat",
-          not qa.exception and len(chat) == 1 and chat[0]["r"]["sumber"] == "fallback" and len(chat[0]["r"]["game_konteks"]) == 5, str(errors(qa)))
 
     ok = all(RESULTS)
     print(f"\n{sum(RESULTS)}/{len(RESULTS)} lolos" + ("  -> SEMUA OK" if ok else "  -> ADA YANG GAGAL"))

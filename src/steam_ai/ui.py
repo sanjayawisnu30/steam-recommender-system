@@ -50,11 +50,18 @@ def inject_css() -> None:
     div[data-testid="stVerticalBlockBorderWrapper"]{background:#16202d;border-color:#2a475e}
     div.stButton>button[kind="primary"]{background:linear-gradient(90deg,#75b022,#588a1b);border:0;color:#fff;font-weight:600}
     div.stButton>button[kind="primary"]:hover{background:linear-gradient(90deg,#8ed629,#6aa621);color:#fff}
+    div.stButton>button p{white-space:normal;line-height:1.3}
+    div.stButton>button{height:auto;min-height:2.6rem;padding-top:.45rem;padding-bottom:.45rem}
     div.stButton>button:not([kind="primary"]){background:#2a475e;border:0;color:#c7d5e0}
     div.stButton>button:not([kind="primary"]):hover{background:#3d6c8d;color:#fff}
     [data-testid="stMetricValue"]{font-size:1.7rem;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15}
     [data-testid="stMetricValue"]>div{white-space:normal;overflow:visible;text-overflow:clip}
     .sekat{margin:2.2rem 0 1rem;padding:8px 14px;background:#16202d;border-left:3px solid #66c0f4;color:#66c0f4;font-size:13px;letter-spacing:1.5px;text-transform:uppercase}
+    .chip{display:inline-block;padding:3px 12px;margin:0 8px 6px 0;background:#2a475e;color:#c7d5e0;border-radius:2px;font-size:13px}
+    .sorot{background:#16202d;border-top:3px solid var(--c);padding:12px 14px;border-radius:2px;height:100%}
+    .sorot .lbl{font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--c)}
+    .sorot .nm{font-size:17px;font-weight:600;color:#fff;margin:4px 0 6px}
+    .sorot .why{font-size:14px;color:#c7d5e0}
     .badge{display:inline-block;padding:2px 10px;border-radius:3px;font-size:12.5px;font-weight:600;margin:0 6px 4px 0}
     .muted{color:#8f98a0}
     .rank{font-size:26px;font-weight:700;color:#66c0f4;line-height:1.1}
@@ -139,6 +146,93 @@ def render_card(k: dict) -> None:
             q1, q2 = st.columns(2)
             q1.markdown("**Ulasan positif**\n\n" + ("\n\n".join(f"> {q}" for q in k["kutipan_pos"]) or "_tidak tersedia_"))
             q2.markdown("**Ulasan negatif**\n\n" + ("\n\n".join(f"> {q}" for q in k["kutipan_neg"]) or "_tidak tersedia_"))
+
+
+# ---------------------------------------------------------------------------------------- ringkasan GenAI
+SOROTAN = {"paling_cocok": ("Paling cocok", "#a4d007"), "paling_ringan": ("Paling ringan", "#66c0f4"),
+           "perlu_hati_hati": ("Perlu hati-hati", "#f2c744")}
+
+
+def render_ringkasan(h: dict) -> None:
+    """Panel ringkasan + tema + tiga sorotan (paling cocok / paling ringan / perlu hati-hati)."""
+    chips = "".join(f'<span class="chip">{html.escape(t)}</span>' for t in h.get("tema", []))
+    st.markdown(f'<div class="sumbox">{html.escape(h["ringkasan"])}</div>' + (f'<div style="margin-top:10px">{chips}</div>' if chips else ""),
+                unsafe_allow_html=True)
+    nama = {k["appid"]: k["name"] for k in h["kartu"]}
+    sor = [(slot, v) for slot, v in h.get("sorotan", {}).items() if slot in SOROTAN and v["appid"] in nama]
+    if sor:
+        st.write("")
+        for col, (slot, v) in zip(st.columns(len(sor)), sor):
+            lab, warna = SOROTAN[slot]
+            col.markdown(f'<div class="sorot" style="--c:{warna}"><div class="lbl">{lab}</div><div class="nm">{html.escape(nama[v["appid"]])}</div>'
+                         f'<div class="why">{html.escape(v["alasan"])}</div></div>', unsafe_allow_html=True)
+    st.caption(SUMBER.get(h["sumber_ringkasan"], "") + (f" · model {h['model']}" if h["model"] else "") + f" · {h['detik']} dtk")
+    if h["catatan_data"]:
+        st.caption("Catatan data: " + h["catatan_data"])
+
+
+# ---------------------------------------------------------------------------------------- tanya jawab
+CONTOH_TANYA = {
+    True: ["Mana yang paling ringan untuk laptop RAM 4-8GB tanpa kartu grafis mahal?",
+           "Game mana yang berisiko dan apa keluhan pemainnya?",
+           "Bandingkan kelebihan dan kekurangan dua game teratas.",
+           "Berapa FPS persisnya kalau main game teratas di GPU RTX 5090?"],
+    False: ["Game kooperatif teka-teki yang lucu", "Game horor yang bisa dimainkan sendiri",
+            "Game bertahan hidup bareng teman, apa spesifikasi PC-nya?", "Berapa harga game racing paling populer di toko lain?"],
+}
+
+
+def _tampil_tanya(item: dict) -> None:
+    with st.chat_message("user"):
+        st.write(item["q"])
+    with st.chat_message("assistant"):
+        r = item["r"]
+        st.write(r["jawaban"])
+        if r["info_tidak_tersedia"]:
+            st.caption("Tidak tersedia di data: " + r["info_tidak_tersedia"])
+        if r["nama_dirujuk"]:
+            st.markdown("Game yang dibahas: " + ", ".join(f"**{n}**" for n in r["nama_dirujuk"]))
+        cap = SUMBER.get(r["sumber"], r["sumber"]).replace("ringkasan", "jawaban").replace("Ringkasan", "Jawaban")
+        cap += (f" · model {r['model']}" if r["model"] else "") + f" · cakupan {r['cakupan']}"
+        if r["kata_kunci"]:
+            cap += f" · kata kunci pencarian: “{r['kata_kunci']}”"
+        st.caption(cap + f" · {r['detik']} dtk")
+        with st.expander("Game yang datanya dikirim ke AI"):
+            st.write(", ".join(g["name"] for g in r["game_konteks"]) or "(tidak ada)")
+
+
+def tanya_jawab(p, hasil: dict, use_llm: bool) -> None:
+    """Tanya jawab di bawah hasil rekomendasi. Riwayat percakapan di session_state['chat'] (dikosongkan saat rekomendasi baru)."""
+    st.caption("Jawaban hanya berasal dari data game yang ditemukan. Bila datanya tidak ada, jawabannya “tidak tersedia”. "
+               "Tiap pertanyaan dijawab terpisah, tanpa ingatan percakapan.")
+    cakupan = st.radio("Cakupan data", ["Rekomendasi ini", "Seluruh katalog"], horizontal=True,
+                       help="Rekomendasi ini: hanya 10 game di atas. Seluruh katalog: 3.500 game, dicari lewat RAG.")
+    rekom = cakupan == "Rekomendasi ini"
+    pending = None
+    cols = st.columns(4)
+    for col, q in zip(cols, CONTOH_TANYA[rekom]):
+        if col.button(q, key=f"ex_{rekom}_{q[:20]}", width="stretch"):
+            pending = q
+    st.caption("Contoh di atas: pertanyaan terakhir sengaja dibuat agar jawabannya “tidak tersedia”.")
+    st.session_state.setdefault("chat", [])
+    for item in st.session_state["chat"]:
+        _tampil_tanya(item)
+    q = st.chat_input("Tulis pertanyaanmu…") or pending
+    if q:
+        if rekom:
+            riwayat = (hasil["user"] or {}).get("riwayat")
+            profil = ("game yang sering dimainkan: " + ", ".join(riwayat)) if riwayat else None
+            with st.spinner("Mencari jawaban…"):
+                r = p.ask_question(q, kartu=hasil["kartu"], use_llm=use_llm, profil=profil)
+        else:
+            with st.spinner("Mencari di katalog…"):
+                r = p.ask_question(q, kartu=None, use_llm=use_llm)
+        item = {"q": q, "r": r}
+        st.session_state["chat"].append(item)
+        _tampil_tanya(item)
+    if st.session_state["chat"] and st.button("Hapus percakapan"):
+        st.session_state["chat"] = []
+        st.rerun()
 
 
 # ---------------------------------------------------------------------------------------- grafik

@@ -105,6 +105,7 @@ class Pipeline:
         return {
             "jalur": jalur, "basis": basis, "user": info, "kartu": kartu,
             "ringkasan": ringkas["ringkasan"], "catatan_data": ringkas["catatan_data"],
+            "tema": ringkas.get("tema", []), "sorotan": ringkas.get("sorotan", {}),
             "sumber_ringkasan": ringkas["sumber"], "model": ringkas["model"],
             "peringatan": peringatan, "detik": round(time.time() - t0, 2),
         }

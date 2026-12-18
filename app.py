@@ -1,13 +1,11 @@
-"""Beranda: pilih user (atau mulai baru) -> rekomendasi game + ringkasan GenAI.
+"""Beranda: pilih user (atau mulai baru) -> rekomendasi game + ringkasan GenAI + tanya jawab seputar rekomendasi.
 
 Jalankan:  streamlit run app.py
 """
-import html
-
 import numpy as np
 import streamlit as st
 
-from steam_ai.ui import JALUR, SUMBER, inject_css, load_pipeline, render_card
+from steam_ai.ui import JALUR, inject_css, load_pipeline, render_card, render_ringkasan, sekat, tanya_jawab
 
 st.set_page_config(page_title="Steam Game Recommender", page_icon=":material/sports_esports:", layout="wide")
 inject_css()
@@ -79,6 +77,7 @@ else:
 if st.button("Tampilkan rekomendasi", type="primary"):
     with st.spinner("Menyusun rekomendasi…"):
         st.session_state["hasil"] = p.ask(user_id=user_id, tags=tags, favorit=favorit, use_llm=use_llm)
+        st.session_state["chat"] = []                  # pertanyaan lama merujuk rekomendasi yang berbeda
 
 # ---------------------------------------------------------------------------------------- hasil
 h = st.session_state.get("hasil")
@@ -98,10 +97,11 @@ if h:
                 st.dataframe([{"Kemiripan": r["kemiripan"], "Jumlah game": r["jumlah_game"], "Game yang sama": r["game_sama"],
                                "Game baru untukmu": r["game_baru_untukmu"]} for r in u["pemain_serupa"]], hide_index=True)
 
-    st.markdown(f'<div class="sumbox"><b>Ringkasan</b><br>{html.escape(h["ringkasan"])}</div>', unsafe_allow_html=True)
-    st.caption(SUMBER.get(h["sumber_ringkasan"], "") + (f" · model {h['model']}" if h["model"] else "") + f" · {h['detik']} dtk")
-    if h["catatan_data"]:
-        st.caption("Catatan data: " + h["catatan_data"])
+    render_ringkasan(h)
+    st.write("")
 
     for k in h["kartu"]:
         render_card(k)
+
+    sekat("Tanya soal rekomendasi ini")
+    tanya_jawab(p, h, use_llm)

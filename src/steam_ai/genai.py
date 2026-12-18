@@ -2,7 +2,8 @@
 
 Kontrak:
   - LLM TIDAK menentukan game maupun urutannya; ia hanya menjelaskan daftar final yang diberikan.
-  - Keluaran wajib JSON: {"ringkasan", "rekomendasi": [{"appid","alasan","catatan_risiko"}], "catatan_data"}.
+  - Keluaran wajib JSON: {"ringkasan", "tema", "sorotan", "rekomendasi": [{"appid","alasan","catatan_risiko"}], "catatan_data"}.
+    "tema" dan "sorotan" opsional; appid di "sorotan" juga wajib ada di daftar masukan.
   - Setiap appid di keluaran harus ada di daftar masukan; yang tidak ada -> ditolak.
   - Ada cache disk (kunci: masukan + jalur + versi artefak + versi prompt), dan fallback templat statis bila
     tidak ada kunci API, jaringan gagal, atau JSON tidak valid setelah satu kali ulang.
@@ -21,7 +22,7 @@ import requests
 
 from .paths import ART_DIR, ROOT
 
-PROMPT_VERSION = "v2"   # v2: prompt memuat PROFIL user (game dimainkan / tag pilihan), tanpa User ID
+PROMPT_VERSION = "v3"   # v3: keluaran memuat tema + sorotan (paling cocok / paling ringan / perlu hati-hati); v2: PROFIL user tanpa User ID
 PLACEHOLDER_KEY = "your_gemini_api_key_here"   # nilai contoh di .env.example: dianggap belum diisi
 INTERACTIONS_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-hydrogen")   # urutan cadangan, seperti di notebook
@@ -35,8 +36,11 @@ Aturan wajib:
 4. Bila game berstatus High Risk / Medium Risk atau turun peringkat, jelaskan jujur lewat kutipan keluhan pemain di DATA.
 5. Sebutkan dasar rekomendasi persis seperti pada baris DASAR.
 5b. Bila ada baris PROFIL, hubungkan alasan dengan profil itu (mis. "karena kamu sering memainkan X"), tetapi jangan menambah fakta tentang user di luar baris tersebut.
-6. Keluarkan HANYA satu objek JSON valid (tanpa teks lain, tanpa blok kode) dengan bentuk:
-{"ringkasan": "2-3 kalimat", "rekomendasi": [{"appid": <angka dari DATA>, "alasan": "1-2 kalimat", "catatan_risiko": "kosong bila tidak ada"}], "catatan_data": "data yang tidak tersedia, kosong bila tidak ada"}
+6. Gaya "ringkasan": 3-4 kalimat. Mulai langsung dari pola yang terlihat pada daftar (genre dominan, kecocokan dengan PROFIL, soal risiko), bukan dari kalimat pembuka umum seperti "Berikut adalah". Sebut minimal dua nama game dan satu fakta konkret dari DATA (genre, sentimen, status risiko, atau spesifikasi). Tanpa kata promosi berlebihan.
+7. "tema": 2-4 frasa pendek (maksimal 3 kata) yang merangkum genre/tag pada DATA.
+8. "sorotan": "paling_cocok" = game yang paling pas dengan DASAR/PROFIL; "paling_ringan" = game dengan spek PC paling rendah menurut baris spek PC (null bila tidak bisa ditentukan dari DATA); "perlu_hati_hati" = game High/Medium Risk atau yang turun peringkat (null bila tidak ada). Tiap sorotan berisi appid dari DATA dan alasan 1 kalimat.
+9. Keluarkan HANYA satu objek JSON valid (tanpa teks lain, tanpa blok kode) dengan bentuk:
+{"ringkasan": "...", "tema": ["..."], "sorotan": {"paling_cocok": {"appid": <angka>, "alasan": "..."}, "paling_ringan": {"appid": <angka>, "alasan": "..."} atau null, "perlu_hati_hati": {"appid": <angka>, "alasan": "..."} atau null}, "rekomendasi": [{"appid": <angka dari DATA>, "alasan": "1-2 kalimat", "catatan_risiko": "kosong bila tidak ada"}], "catatan_data": "data yang tidak tersedia, kosong bila tidak ada"}
 """
 
 
@@ -125,7 +129,7 @@ def build_prompt(basis: str, jalur: str, kartu: list[dict], profil: str | None =
         ulasan = (f"{k['n_recent_reviews']} ulasan terbaru" if k["sumber_sentimen"] == "DL"
                   else "tanpa ulasan terbaru (hanya data historis)")
         lines.append(
-            f"[#{k['rank_after']} appid={k['appid']}] {k['name']} | ${k['price']:.2f} | skor ML {k['ml_score']:.2f} "
+            f"[#{k['rank_after']} appid={k['appid']}] {k['name']} | ${k['price']:.2f} | {str(k.get('genres', '')).replace(';', ', ')} | skor ML {k['ml_score']:.2f} "
             f"({k['dorongan_utama']}) | sentimen {k['dl_sentiment_score'] * 100:.0f}% | risiko {k['refund_risk']} | "
             f"{ulasan} | posisi {geser}")
         lines.append(f"  deskripsi: {k['deskripsi'] or 'tidak tersedia'}")
@@ -166,7 +170,38 @@ def parse_and_validate(text: str, allowed_appids: set[int]) -> dict | None:
         if aid not in allowed_appids:                              # LLM tidak boleh menambah game
             return None
         alasan[aid] = {"alasan": str(r.get("alasan") or "").strip(), "catatan_risiko": str(r.get("catatan_risiko") or "").strip()}
-    return {"ringkasan": d["ringkasan"].strip(), "alasan": alasan, "catatan_data": str(d.get("catatan_data") or "").strip()}
+    sorotan = _parse_sorotan(d.get("sorotan"), allowed_appids)
+    if sorotan is None:
+        return None
+    tema = [str(t).strip() for t in d["tema"] if str(t).strip()][:4] if isinstance(d.get("tema"), list) else []
+    return {"ringkasan": d["ringkasan"].strip(), "alasan": alasan, "catatan_data": str(d.get("catatan_data") or "").strip(),
+            "tema": tema, "sorotan": sorotan}
+
+
+SLOT_SOROTAN = ("paling_cocok", "paling_ringan", "perlu_hati_hati")
+
+
+def _parse_sorotan(raw, allowed_appids: set[int]) -> dict | None:
+    """{} bila tidak ada; None bila ada appid di luar daftar masukan (ditolak seperti `rekomendasi`)."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        return None
+    out = {}
+    for slot in SLOT_SOROTAN:
+        v = raw.get(slot)
+        if v is None:
+            continue
+        if not isinstance(v, dict):
+            return None
+        try:
+            aid = int(v.get("appid"))
+        except (TypeError, ValueError):
+            return None
+        if aid not in allowed_appids:
+            return None
+        out[slot] = {"appid": aid, "alasan": str(v.get("alasan") or "").strip()}
+    return out
 
 
 # ----------------------------------------------------------------------------- fallback
@@ -183,7 +218,19 @@ def fallback(basis: str, kartu: list[dict], alasan_kosong: bool = True) -> dict:
         c = f"Status {k['refund_risk']}." if k["refund_risk"] in ("High Risk", "Medium Risk") else ""
         alasan[k["appid"]] = {"alasan": a, "catatan_risiko": c}
     tanpa = [k["name"] for k in kartu if k["sumber_sentimen"] != "DL"]
-    return {"ringkasan": ringkasan, "alasan": alasan,
+    hitung: dict[str, int] = {}
+    for k in kartu:
+        for g in str(k.get("genres", "")).split(";"):
+            if g.strip():
+                hitung[g.strip()] = hitung.get(g.strip(), 0) + 1
+    tema = [g for g, _ in sorted(hitung.items(), key=lambda t: -t[1])[:3]]
+    sorotan = {}
+    if kartu:
+        sorotan["paling_cocok"] = {"appid": kartu[0]["appid"], "alasan": f"Urutan teratas ({kartu[0]['dorongan_utama']})."}
+    rk = next((k for k in kartu if k["refund_risk"] in ("High Risk", "Medium Risk")), None)
+    if rk:
+        sorotan["perlu_hati_hati"] = {"appid": rk["appid"], "alasan": f"Status {rk['refund_risk']} dari ulasan terbaru."}
+    return {"ringkasan": ringkasan, "alasan": alasan, "tema": tema, "sorotan": sorotan,
             "catatan_data": ("Belum ada ulasan terbaru untuk: " + ", ".join(tanpa)) if tanpa else ""}
 
 

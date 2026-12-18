@@ -88,6 +88,24 @@ def main():
     r = mk(f).ask(user_id=U)
     check("appid asing terus-menerus -> fallback (LLM tidak bisa menambah game)", r["sumber_ringkasan"] == "fallback" and 999999999 not in [k["appid"] for k in r["kartu"]])
 
+    # 3b. tema + sorotan: diterima bila appid valid, ditolak bila appid asing
+    def kaya(pr, appid=None):
+        ids = [int(x) for x in re.findall(r"appid=(\d+)", pr)]
+        d = json.loads(valid_reply(pr))
+        d["tema"] = ["Aksi", "Co-op"]
+        d["sorotan"] = {"paling_cocok": {"appid": appid or ids[0], "alasan": "pas dengan profil"}, "paling_ringan": None,
+                        "perlu_hati_hati": {"appid": ids[1], "alasan": "ulasan turun"}}
+        return json.dumps(d)
+    r = mk(Fake(kaya)).ask(user_id=U)
+    check("tema & sorotan dari Gemini diteruskan ke hasil", r["tema"] == ["Aksi", "Co-op"] and set(r["sorotan"]) == {"paling_cocok", "perlu_hati_hati"}
+          and r["sorotan"]["paling_cocok"]["appid"] == r["kartu"][0]["appid"], str(r["sorotan"]))
+    r = mk(Fake(lambda pr: kaya(pr, 999999999))).ask(user_id=U)
+    check("appid asing di sorotan -> ditolak (fallback)", r["sumber_ringkasan"] == "fallback")
+    r = mk(Fake(valid_reply)).ask(user_id=U)
+    check("balasan tanpa tema/sorotan tetap valid (opsional)", r["sumber_ringkasan"] == "gemini" and r["tema"] == [] and r["sorotan"] == {})
+    r = mk(None).ask(user_id=U)
+    check("fallback tetap punya tema & sorotan paling_cocok", bool(r["tema"]) and r["sorotan"]["paling_cocok"]["appid"] == r["kartu"][0]["appid"])
+
     # 4. jaringan gagal / tanpa kunci / tanpa klien
     f = Fake(RuntimeError("jaringan putus"))
     r = mk(f).ask(user_id=U)

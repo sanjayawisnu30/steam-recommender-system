@@ -19,7 +19,7 @@ Aplikasi rekomendasi game Steam yang menggabungkan tiga komponen:
  RAG (deskripsi, spek PC, kutipan ulasan) ──► Gemini ──► ringkasan + alasan per game (JSON tervalidasi)
         │
         ▼
- Aplikasi Streamlit: ringkasan + kartu game  (+ 5 halaman: 4 breakdown per komponen + Tanya Jawab)
+ Aplikasi Streamlit: ringkasan + kartu game + tanya jawab  (+ 4 halaman breakdown per komponen)
 ```
 
 GenAI hanya **menjelaskan**, tidak memilih game dan tidak mengubah urutan. Bila Gemini tidak tersedia, kartu rekomendasi tetap tampil dengan ringkasan templat.
@@ -32,8 +32,8 @@ Rancangan visual (alur, simulator, cold start) ada di [`docs/`](docs/), terutama
 
 ```text
 steam-recommender/
-├── app.py                           # Beranda Streamlit: pilih user -> rekomendasi
-├── pages/                           # Halaman breakdown: Recommender, Sentimen DL, GenAI & RAG, Cold Start, Tanya Jawab
+├── app.py                           # Beranda Streamlit: pilih user -> rekomendasi -> ringkasan -> tanya jawab
+├── pages/                           # Halaman breakdown: Recommender, Sentimen DL, GenAI & RAG, Cold Start
 ├── src/steam_ai/                    # Kode aplikasi (dipakai notebook, skrip, dan Streamlit)
 │   ├── data.py  recommender.py      #   data + hybrid recommender + routing + cold start
 │   ├── sentiment.py  rerank.py      #   skor sentimen DL + re-ranking
@@ -142,12 +142,11 @@ streamlit run app.py
 
 | Halaman | Isi |
 |---|---|
-| **Beranda** | Pilih user dari data (atau ketik User ID), atau **Mulai baru** dengan memilih tag/game favorit. Hasil: jalur yang dipakai, ringkasan GenAI, 10 kartu game (banner, harga, status risiko, sentimen, perubahan peringkat, alasan, detail spek dan kutipan ulasan) |
+| **Beranda** | Pilih user dari data (atau ketik User ID), atau **Mulai baru** dengan memilih tag/game favorit. Hasil: jalur yang dipakai, ringkasan GenAI (paragraf, tema, dan tiga sorotan: paling cocok / paling ringan / perlu hati-hati), 10 kartu game (banner, harga, status risiko, sentimen, perubahan peringkat, alasan, detail spek dan kutipan ulasan), lalu **Tanya Jawab** di bagian bawah: tanya bebas soal game, cakupan *Rekomendasi ini* (10 kartu) atau *Seluruh katalog* (dicari lewat RAG; kueri Indonesia diperluas ke istilah Inggris, hasil diurutkan dengan bobot popularitas). Jawaban Gemini hanya dari data yang dikirim, JSON divalidasi, appid karangan ditolak, bila data tak ada wajib menjawab *tidak tersedia*; tanpa kunci Gemini tampil data game saja. Tiap pertanyaan berdiri sendiri (tanpa memori percakapan); percakapan dikosongkan saat rekomendasi baru dibuat |
 | **Recommender** | Cara kerja hybrid, perbandingan metode (NDCG/Precision/Recall/HitRate dengan selang kepercayaan), perbaikan bertahap, evaluasi menurut jumlah game, coba sendiri |
 | **Sentimen DL** | Data, perbandingan model, distribusi status risiko 346 game, penjelajah per game |
 | **GenAI & RAG** | Kontrak dan pengaman, contoh prompt, pencarian RAG, status Gemini |
 | **Cold Start** | Tangga fallback, hasil evaluasi, demo interaktif |
-| **Tanya Jawab** | Tanya bebas soal game, cakupan *Rekomendasi saya* (10 kartu) atau *Seluruh katalog* (dicari lewat RAG; kueri Indonesia diperluas ke istilah Inggris, hasil diurutkan dengan bobot popularitas). Jawaban Gemini hanya dari data yang dikirim, JSON divalidasi, appid karangan ditolak, bila data tak ada wajib menjawab *tidak tersedia*; tanpa kunci Gemini tampil data game saja. Tiap pertanyaan berdiri sendiri (tanpa memori percakapan) |
 
 **Tiga jalur rekomendasi** (dipilih otomatis dari jumlah game user):
 
