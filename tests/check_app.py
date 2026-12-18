@@ -1,0 +1,76 @@
+"""Uji aplikasi Streamlit secara headless (streamlit.testing.AppTest): tiap halaman tampil tanpa galat,
+dan alur utama Beranda bekerja untuk tiga jenis user. Tidak ada panggilan jaringan (Gemini dimatikan).
+
+    python tests/check_app.py
+"""
+import sys
+from pathlib import Path
+
+from streamlit.testing.v1 import AppTest
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = []
+
+
+def check(nama, cond, detail=""):
+    RESULTS.append(bool(cond))
+    print(f"{'OK  ' if cond else 'GAGAL'} {nama}" + (f"  [{detail}]" if detail and not cond else ""))
+
+
+def errors(at):
+    return [str(e.value) for e in at.exception]
+
+
+def main():
+    # 1. Beranda: tampil awal
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120).run()
+    check("Beranda tampil tanpa galat", not at.exception, str(errors(at)))
+    check("Beranda punya tombol Tampilkan rekomendasi", any("Tampilkan" in b.label for b in at.button))
+
+    # Matikan GenAI di uji: uji TIDAK boleh memakai kuota API / jaringan (jika .env berisi kunci asli)
+    at.toggle[0].set_value(False).run()
+    check("tombol GenAI bisa dimatikan", at.toggle[0].value is False)
+
+    # 2. user dengan riwayat banyak (contoh pertama kelompok pertama)
+    at.button[0].click().run()
+    h = at.session_state["hasil"]
+    check("user berriwayat: hasil 10 kartu, jalur hybrid", not at.exception and len(h["kartu"]) == 10 and h["jalur"] == "hybrid", str(errors(at)))
+    check("ringkasan memakai templat (GenAI dimatikan di uji, tanpa jaringan)", h["sumber_ringkasan"] == "fallback")
+
+    # 3. user 1-2 game
+    at.selectbox[0].select("Riwayat sangat sedikit (1–2 game)").run()
+    at.button[0].click().run()
+    check("user 1-2 game: jalur light", not at.exception and at.session_state["hasil"]["jalur"] == "light", str(errors(at)))
+
+    # 4. ketik ID tak dikenal -> pesan galat jelas, bukan crash
+    at.text_input[0].set_value("1").run()
+    check("User ID tak dikenal -> pesan error ramah", not at.exception and len(at.error) == 1, str(errors(at)))
+    at.text_input[0].set_value("").run()
+
+    # 5. cold start dari tag + game favorit
+    at.radio[0].set_value("Mulai baru (cold start)").run()
+    at.multiselect[0].set_value(["Co-op", "Survival"]).run()
+    at.multiselect[1].set_value(["Portal 2"]).run()
+    at.button[0].click().run()
+    h = at.session_state["hasil"]
+    check("cold start tag+favorit: 10 kartu & tanpa galat", not at.exception and len(h["kartu"]) == 10 and h["jalur"] == "cold_preferensi", str(errors(at)))
+    check("game favorit tidak direkomendasikan lagi", all("Portal 2" != k["name"] for k in h["kartu"]))
+
+    # 6. cold start kosong -> populer
+    at.multiselect[0].set_value([]).run()
+    at.multiselect[1].set_value([]).run()
+    at.button[0].click().run()
+    check("cold start kosong: populer", not at.exception and at.session_state["hasil"]["jalur"] == "cold_populer", str(errors(at)))
+
+    # 7. halaman breakdown
+    for f in sorted((ROOT / "pages").glob("*.py")):
+        pg = AppTest.from_file(str(f), default_timeout=120).run()
+        check(f"halaman {f.name} tampil tanpa galat", not pg.exception, str(errors(pg)))
+
+    ok = all(RESULTS)
+    print(f"\n{sum(RESULTS)}/{len(RESULTS)} lolos" + ("  -> SEMUA OK" if ok else "  -> ADA YANG GAGAL"))
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()
