@@ -1,18 +1,14 @@
 """Uji: rumus re-ranking di `steam_ai.rerank` sama dengan keluaran tersimpan notebook GenAI (bagian 4),
-lalu uji perilaku pada artefak nyata. Jalankan:  python tests/check_rerank_vs_notebook.py
+lalu uji perilaku pada artefak nyata. Jalankan:  python tests/test_rerank_vs_notebook.py
 """
 import sys
-from pathlib import Path
 
 import joblib
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-
-from steam_ai.paths import ART_DIR                    # noqa: E402
-from steam_ai.rerank import rerank                    # noqa: E402
-from steam_ai.sentiment import SentimentStore         # noqa: E402
+from steam_ai.paths import ART_DIR
+from steam_ai.rerank import rerank
+from steam_ai.sentiment import SentimentStore
 
 # (appid, nama, ml_score, dl_sentiment, risiko) -> final_score & rank_after dari keluaran notebook
 NOTEBOOK = [
@@ -61,8 +57,12 @@ def main():
     print(f"{'OK  ' if found_no_dl else 'GAGAL'} game tanpa data DL tetap tampil (Historical Only, tanpa penalti)")
     ok = ok and found_drop and found_no_dl
     print("\nRE-RANKING SAMA DENGAN NOTEBOOK & PERILAKU SESUAI" if ok else "\nADA MASALAH")
-    sys.exit(0 if ok else 1)
+    return ok
+
+
+def test_semua():
+    assert main()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(0 if main() else 1)

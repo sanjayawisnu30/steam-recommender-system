@@ -1,9 +1,11 @@
 """Uji aplikasi Streamlit secara headless (streamlit.testing.AppTest): tiap halaman tampil tanpa galat,
 dan alur utama Beranda bekerja untuk tiga jenis user. Tidak ada panggilan jaringan (Gemini dimatikan).
 
-    python tests/check_app.py
+    python tests/test_app.py
 """
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
@@ -22,6 +24,7 @@ def errors(at):
 
 
 def main():
+    os.environ["STEAM_AI_CACHE_DIR"] = tempfile.mkdtemp()  # hermetik: jangan baca cache jawaban Gemini asli
     # 1. Beranda: tampil awal
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120).run()
     check("Beranda tampil tanpa galat", not at.exception, str(errors(at)))
@@ -78,8 +81,12 @@ def main():
 
     ok = all(RESULTS)
     print(f"\n{sum(RESULTS)}/{len(RESULTS)} lolos" + ("  -> SEMUA OK" if ok else "  -> ADA YANG GAGAL"))
-    sys.exit(0 if ok else 1)
+    return ok
+
+
+def test_semua():
+    assert main()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(0 if main() else 1)

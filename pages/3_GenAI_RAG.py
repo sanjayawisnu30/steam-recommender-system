@@ -1,9 +1,4 @@
 """Halaman GenAI & RAG: bahan konteks, aturan prompt, contoh prompt, pencarian RAG, dan status Gemini."""
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
 import pandas as pd
 import streamlit as st
 
@@ -84,4 +79,4 @@ if live:
 else:
     st.info("Belum ada contoh live tersimpan. Isi `GEMINI_API_KEY` di `.env`, jalankan ulang sel Gemini di "
             "`notebooks/GenAI_RAG_Pipeline.ipynb`, atau lihat ringkasan live langsung di Beranda.")
-st.caption("Uji pengaman otomatis (tanpa jaringan): `python tests/check_genai_pipeline.py`.")
+st.caption("Uji pengaman otomatis (tanpa jaringan): `pytest tests/test_genai_pipeline.py`.")

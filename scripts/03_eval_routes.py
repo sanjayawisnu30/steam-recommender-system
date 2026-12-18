@@ -12,9 +12,7 @@ Jalankan:  python scripts/03_eval_routes.py     (hasil: artifacts/route_eval.jso
 """
 import itertools
 import json
-import sys
 import time
-from pathlib import Path
 
 import joblib
 import numpy as np
@@ -22,10 +20,8 @@ import pandas as pd
 from scipy.sparse import csr_matrix
 from sklearn.metrics.pairwise import cosine_similarity
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from steam_ai.paths import ART_DIR                       # noqa: E402
-from steam_ai.recommender import Recommender, COMPONENTS  # noqa: E402
+from steam_ai.paths import ART_DIR
+from steam_ai.recommender import Recommender, COMPONENTS
 
 SEED, K, N_USERS = 42, 10, 1500
 M_LIST = [1, 2, 3, 5, 10]

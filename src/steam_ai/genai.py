@@ -189,8 +189,9 @@ def fallback(basis: str, kartu: list[dict], alasan_kosong: bool = True) -> dict:
 
 # ----------------------------------------------------------------------------- cache
 class DiskCache:
-    def __init__(self, folder: Path = ART_DIR / "cache_genai"):
-        self.folder = folder
+    def __init__(self, folder: Path | None = None):
+        # STEAM_AI_CACHE_DIR memungkinkan uji memakai folder sementara (tidak membaca cache jawaban asli)
+        self.folder = Path(folder or os.environ.get("STEAM_AI_CACHE_DIR") or ART_DIR / "cache_genai")
 
     def _path(self, key: str) -> Path:
         return self.folder / (hashlib.sha256(key.encode("utf-8")).hexdigest()[:32] + ".json")

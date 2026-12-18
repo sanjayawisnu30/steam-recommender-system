@@ -6,12 +6,8 @@
 Tambahkan --tanpa-llm untuk melewati GenAI. Tanpa GEMINI_API_KEY (di lingkungan / .env) ringkasan memakai templat.
 """
 import argparse
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from steam_ai.pipeline import Pipeline  # noqa: E402
+from steam_ai.pipeline import Pipeline
 
 
 def main():

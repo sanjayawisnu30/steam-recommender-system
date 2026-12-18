@@ -1,21 +1,18 @@
 """Uji Tanya Jawab, 100% offline (klien Gemini palsu; tidak ada panggilan jaringan / kunci API).
 
-    python tests/check_qa.py
+    python tests/test_qa.py
 """
 import json
 import sys
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-
-from steam_ai.genai import DiskCache, build_prompt_qa, parse_and_validate_qa  # noqa: E402
-from steam_ai.pipeline import Pipeline                                         # noqa: E402
-from steam_ai.rag import RagIndex, expand_query                                # noqa: E402
-import joblib                                                                  # noqa: E402
-from steam_ai.paths import ART_DIR                                             # noqa: E402
-from steam_ai.sentiment import SentimentStore                                  # noqa: E402
+from steam_ai.genai import DiskCache, build_prompt_qa, parse_and_validate_qa
+from steam_ai.pipeline import Pipeline
+from steam_ai.rag import RagIndex, expand_query
+import joblib
+from steam_ai.paths import ART_DIR
+from steam_ai.sentiment import SentimentStore
 
 RESULTS = []
 
@@ -116,8 +113,12 @@ def main():
 
     ok = all(RESULTS)
     print(f"\n{sum(RESULTS)}/{len(RESULTS)} lolos" + ("  -> SEMUA OK" if ok else "  -> ADA YANG GAGAL"))
-    sys.exit(0 if ok else 1)
+    return ok
+
+
+def test_semua():
+    assert main()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(0 if main() else 1)

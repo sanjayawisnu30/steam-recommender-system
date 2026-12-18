@@ -1,9 +1,4 @@
 """Halaman Tanya Jawab: tanya soal game; dijawab hanya dari data (rekomendasi user atau pencarian RAG di katalog)."""
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
 import streamlit as st
 
 from steam_ai.ui import SUMBER, inject_css, load_pipeline

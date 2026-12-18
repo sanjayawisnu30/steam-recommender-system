@@ -1,17 +1,13 @@
 """Uji konsistensi: hasil modul `steam_ai.recommender` harus sama dengan keluaran tersimpan
 di notebook Recommender_System2.ipynb (bagian 8, 4 contoh). Jalankan:
 
-    python tests/check_recommender_vs_notebook.py
+    python tests/test_recommender_vs_notebook.py
 """
 import sys
-from pathlib import Path
 
 import joblib
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-
-from steam_ai.paths import ART_DIR  # noqa: E402
+from steam_ai.paths import ART_DIR
 
 # (nama game, skor) top-5 dari keluaran notebook
 EXPECTED = {
@@ -64,8 +60,12 @@ def main():
     ok = ok and routing_ok and pref_ok
 
     print("\nSEMUA SAMA DENGAN NOTEBOOK" if ok else "\nADA PERBEDAAN")
-    sys.exit(0 if ok else 1)
+    return ok
+
+
+def test_semua():
+    assert main()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(0 if main() else 1)

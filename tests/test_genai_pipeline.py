@@ -1,6 +1,6 @@
 """Uji lapisan GenAI + pipeline, 100% offline (klien Gemini palsu; tidak ada panggilan jaringan / kunci API).
 
-    python tests/check_genai_pipeline.py
+    python tests/test_genai_pipeline.py
 """
 import itertools
 import json
@@ -11,14 +11,11 @@ from pathlib import Path
 
 import joblib
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
-
-from steam_ai.genai import DiskCache, GeminiClient, build_prompt  # noqa: E402
-from steam_ai.paths import ART_DIR                                  # noqa: E402
-from steam_ai.pipeline import Pipeline                              # noqa: E402
-from steam_ai.rag import RagIndex                                   # noqa: E402
-from steam_ai.sentiment import SentimentStore                       # noqa: E402
+from steam_ai.genai import DiskCache, GeminiClient, build_prompt
+from steam_ai.paths import ART_DIR
+from steam_ai.pipeline import Pipeline
+from steam_ai.rag import RagIndex
+from steam_ai.sentiment import SentimentStore
 
 RESULTS = []
 
@@ -159,7 +156,7 @@ def main():
 
     ok = all(RESULTS)
     print(f"\n{sum(RESULTS)}/{len(RESULTS)} lolos" + ("  -> SEMUA OK" if ok else "  -> ADA YANG GAGAL"))
-    sys.exit(0 if ok else 1)
+    return ok
 
 
 def _raises(fn):
@@ -170,5 +167,9 @@ def _raises(fn):
     return False
 
 
+def test_semua():
+    assert main()
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(0 if main() else 1)

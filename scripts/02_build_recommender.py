@@ -2,18 +2,14 @@
 
 Jalankan dari root proyek:  python scripts/02_build_recommender.py
 """
-import sys
 import time
-from pathlib import Path
 
 import joblib
 from scipy.sparse import csr_matrix
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from steam_ai.data import build_tables          # noqa: E402
-from steam_ai.paths import ART_DIR              # noqa: E402
-from steam_ai.recommender import Recommender    # noqa: E402
+from steam_ai.data import build_tables
+from steam_ai.paths import ART_DIR
+from steam_ai.recommender import Recommender
 
 
 def main():

@@ -1,0 +1,13 @@
+[server]
+headless = false
+runOnSave = false
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#3b6fb6"
+
+[client]
+toolbarMode = "minimal"

@@ -32,3 +32,6 @@ six
 
 # Jupyter Kernel (agar .venv bisa dipakai di VS Code / Jupyter)
 ipykernel
+
+# Pengujian
+pytest

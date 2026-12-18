@@ -1,9 +1,4 @@
 """Halaman Sentimen DL: data, perbandingan model, distribusi risiko, dan penjelajah per game."""
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
 import altair as alt
 import pandas as pd
 import streamlit as st

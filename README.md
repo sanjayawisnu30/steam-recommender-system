@@ -39,6 +39,8 @@ steam-recommender/
 │   ├── sentiment.py  rerank.py      #   skor sentimen DL + re-ranking
 │   ├── rag.py  genai.py             #   konteks RAG, klien Gemini, prompt, validasi, cache, fallback
 │   ├── pipeline.py  ui.py  paths.py #   orkestrasi ask(), pembantu tampilan, lokasi folder
+├── .streamlit/config.toml           # Tema dan opsi server Streamlit
+├── pyproject.toml                   # Paket steam_ai (pip install -e .) dan konfigurasi pytest
 ├── scripts/                         # Pembangun artefak dan alat bantu (lihat "Urutan menjalankan")
 ├── tests/                           # Uji otomatis (semuanya offline)
 ├── notebooks/                       # Eksplorasi & pelatihan (sumber kebenaran angka)
@@ -78,13 +80,14 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+pip install -e . --no-deps      # memasang paket steam_ai (src/) agar bisa di-import dari mana saja
 ```
 > Bila muncul error `ExecutionPolicy`, jalankan sekali: `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`, lalu aktifkan ulang `.venv`.
 
 **Linux / macOS:**
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-python -m pip install --upgrade pip && pip install -r requirements.txt
+python -m pip install --upgrade pip && pip install -r requirements.txt && pip install -e . --no-deps
 ```
 
 Diuji dengan Python 3.12 (TensorFlow ≥ 2.16 mendukung 3.12). `tensorflow` hanya dibutuhkan untuk menjalankan ulang notebook DL; aplikasi Streamlit memakai hasil yang sudah disimpan.
@@ -163,12 +166,18 @@ streamlit run app.py
 Semua uji berjalan **offline** (klien Gemini palsu, GenAI dimatikan di uji aplikasi) dan tidak memakai kuota API.
 
 ```powershell
-python tests/check_recommender_vs_notebook.py   # hasil recommender sama dengan notebook; routing; cold start
-python tests/check_rerank_vs_notebook.py        # rumus re-ranking sama dengan notebook; perilaku pada data nyata
-python tests/check_genai_pipeline.py            # pengaman GenAI: JSON, appid asing, cache, fallback, privasi (28 uji)
-python tests/check_qa.py                        # Tanya Jawab: perluasan kueri, pencarian, validasi, cakupan, pengaman (22 uji, offline)
-python tests/check_app.py                       # semua halaman Streamlit + alur Beranda (headless)
+pytest                                   # semua uji sekaligus
+pytest tests/test_qa.py                  # satu berkas saja
+python tests/test_qa.py                  # atau jalankan berkas langsung (cetak rincian tiap uji)
 ```
+
+| Berkas | Yang diuji |
+|---|---|
+| `tests/test_recommender_vs_notebook.py` | hasil recommender sama dengan notebook; routing; cold start |
+| `tests/test_rerank_vs_notebook.py` | rumus re-ranking sama dengan notebook; perilaku pada data nyata |
+| `tests/test_genai_pipeline.py` | pengaman GenAI: JSON, appid asing, cache, fallback, privasi (28 uji) |
+| `tests/test_qa.py` | Tanya Jawab: perluasan kueri, pencarian, validasi, cakupan, pengaman (22 uji) |
+| `tests/test_app.py` | semua halaman Streamlit + alur Beranda (headless, cache sementara) |
 
 ---
 
