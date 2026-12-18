@@ -152,7 +152,7 @@
 <header class="hero" id="ringkasan">
   <div class="wrap">
     <h1>Alur lengkap aplikasi: dari memilih user sampai ringkasan rekomendasi dari GenAI</h1>
-    <p class="lead">Gabungan tiga notebook (<em>Recommender System</em>, <em>DL Sentiment</em>, <em>GenAI RAG</em>) menjadi satu produk. Dokumen ini menjelaskan jalur data, tiga jalur masuk (pemain berpengalaman, riwayat sedikit, <strong>cold start</strong>), pengaman GenAI, dan rancangan halaman aplikasi, sebelum satu baris kode aplikasi ditulis.</p>
+    <p class="lead">Gabungan tiga notebook (<em>Recommender System</em>, <em>DL Sentiment</em>, <em>GenAI RAG</em>) menjadi satu produk. Dokumen ini menjelaskan jalur data, tiga jalur masuk (pemain berpengalaman, riwayat sedikit, <strong>cold start</strong>), pengaman GenAI, dan halaman aplikasi. Seluruh alur ini sudah diimplementasikan (Streamlit); lihat bagian Halaman dan Status pengerjaan.</p>
     <div class="stats">
       <div class="stat"><div class="num">1. Recommender</div><div class="lbl">menghasilkan <strong>kandidat</strong> game dan skor, dari riwayat main atau dari preferensi (cold start)</div></div>
       <div class="stat s-peach"><div class="num">2. DL Sentimen</div><div class="lbl">memberi sinyal <strong>kualitas &amp; risiko</strong> dari ulasan, dipakai untuk re-ranking</div></div>
@@ -420,7 +420,7 @@
       <div class="pg" style="border-color:var(--peach-d)"><div class="bar c-peach">Sentimen DL</div><div class="body"><ul><li>Perbandingan model</li><li>Confusion matrix</li><li>Sentimen &amp; refund risk per game</li></ul></div></div>
       <div class="pg" style="border-color:var(--lilac-d)"><div class="bar c-lilac">GenAI &amp; RAG</div><div class="body"><ul><li>Bahan konteks per game</li><li>Prompt &amp; guardrail</li><li>Uji anti-halusinasi</li></ul></div></div>
       <div class="pg" style="border-color:var(--rose-d)"><div class="bar c-rose">Cold Start</div><div class="body"><ul><li>Tangga fallback 1–4</li><li>Skor per kelompok riwayat</li><li>Demo user kosong</li></ul></div></div>
-      <div class="pg" style="border-color:var(--butter-d)"><div class="bar c-butter">Tanya Jawab (opsional)</div><div class="body"><ul><li>Chat: "mana yang jalan di RAM 8 GB?"</li><li>Memakai indeks RAG yang sama</li></ul></div></div>
+      <div class="pg" style="border-color:var(--butter-d)"><div class="bar c-butter">Tanya Jawab</div><div class="body"><ul><li>Chat: "mana yang jalan di RAM 8 GB?"</li><li>Cakupan: 10 rekomendasi, atau seluruh katalog lewat RAG (kueri Indonesia diperluas ke istilah Inggris)</li><li>Jawaban hanya dari data; bila tak ada: "tidak tersedia"; appid karangan ditolak; tanpa kunci Gemini tampil data saja</li></ul></div></div>
     </div>
   </div>
 </section>
@@ -429,28 +429,28 @@
 <section class="band" id="rencana">
   <div class="wrap">
     <div class="sec-head">
-      <h2>Urutan pengerjaan &amp; keputusan yang masih terbuka</h2>
+      <h2>Status pengerjaan &amp; keputusan</h2>
     </div>
     <div class="grid g2">
       <div class="card">
-        <h3>Urutan pengerjaan</h3>
+        <h3>Urutan pengerjaan (semua selesai)</h3>
         <ol class="small" style="margin:0;padding-left:20px">
-          <li>Ekspor <code>recommender.joblib</code> dan bungkus <code>recommend(user_id, k)</code> dari Recommender_System2.</li>
-          <li>Tambahkan <code>recommend_from_preferences(tags, favorit)</code> untuk cold start.</li>
-          <li>Ganti <code>contoh_kandidat</code> di notebook GenAI dengan panggilan nyata.</li>
-          <li><code>pipeline.ask()</code> → JSON terstruktur + cache + fallback.</li>
-          <li>Halaman Beranda (Streamlit), lalu halaman breakdown.</li>
-          <li>Evaluasi end-to-end: NDCG dengan/tanpa re-ranking, per kelompok riwayat.</li>
+          <li>✓ Ekspor <code>recommender.joblib</code> dan bungkus <code>recommend(user_id, k)</code> dari Recommender_System2.</li>
+          <li>✓ Tambahkan <code>recommend_from_preferences(tags, favorit)</code> untuk cold start.</li>
+          <li>✓ Ganti <code>contoh_kandidat</code> di notebook GenAI dengan panggilan nyata.</li>
+          <li>✓ <code>pipeline.ask()</code> → JSON terstruktur + cache + fallback.</li>
+          <li>✓ Halaman Beranda (Streamlit), empat halaman breakdown, dan halaman Tanya Jawab (<code>pipeline.ask_question()</code>).</li>
+          <li>✓ Evaluasi jalur &amp; bobot cold start per ukuran riwayat (<code>scripts/03_eval_routes.py</code>). Evaluasi NDCG end-to-end dengan/tanpa re-ranking belum dibuat.</li>
         </ol>
       </div>
       <div class="card">
-        <h3>Keputusan terbuka</h3>
+        <h3>Keputusan</h3>
         <ul class="clean small">
-          <li><strong>Sumber user:</strong> hanya user dataset (sekitar 12 ribu), atau user boleh memasukkan daftar game sendiri?</li>
-          <li><strong>"Teman":</strong> dataset tidak punya data pertemanan. Usulan: tampilkan <em>pemain serupa</em> (tetangga CF).</li>
-          <li><strong>Ambang riwayat</strong> untuk tiga jalur: tetapkan dari evaluasi per kelompok.</li>
-          <li><strong>Cakupan sentimen:</strong> perluas di luar 346 game, atau terima label "tanpa data".</li>
-          <li><strong>Antarmuka:</strong> Streamlit dulu; FastAPI bila perlu dipakai klien lain.</li>
+          <li><strong>Sumber user:</strong> diputuskan: hanya user dataset, ditambah mode "Mulai baru" (cold start).</li>
+          <li><strong>"Teman":</strong> dataset tidak punya data pertemanan. Diputuskan: tampilkan <em>pemain serupa</em> (tetangga CF).</li>
+          <li><strong>Ambang riwayat:</strong> 0 game = cold start, 1–2 = light, ≥3 = hybrid (bobot notebook dipertahankan). Masih terbuka: apakah bobot hybrid layak disetel ulang.</li>
+          <li><strong>Cakupan sentimen:</strong> masih 346 game; sisanya berlabel "Historical Only". Masih terbuka: diperluas atau tidak.</li>
+          <li><strong>Antarmuka:</strong> Streamlit (selesai); FastAPI bila perlu dipakai klien lain.</li>
         </ul>
       </div>
     </div>
@@ -458,7 +458,7 @@
 </section>
 
 <footer>
-  <div class="wrap">Dokumen perencanaan sebelum implementasi aplikasi · menggabungkan <code>Recommender_System2.ipynb</code>, <code>DL_Sentiment_Pipeline.ipynb</code>, dan <code>GenAI_RAG_Pipeline.ipynb</code>. Nama game dan angka pada simulator adalah ilustrasi.</div>
+  <div class="wrap">Dokumen alur aplikasi (dirancang sebelum implementasi, diperbarui setelah implementasi) · menggabungkan <code>Recommender_System2.ipynb</code>, <code>DL_Sentiment_Pipeline.ipynb</code>, dan <code>GenAI_RAG_Pipeline.ipynb</code>. Nama game dan angka pada simulator adalah ilustrasi.</div>
 </footer>
 
 <script>
