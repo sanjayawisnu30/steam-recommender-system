@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistem Rekomendasi Game Steam: Alur dan Pengembangan</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfaf7; --alt: #f3f5fa; --card: #ffffff; --ink: #2b2f3a; --ink2: #5b6270; --line: #e6e4dd; --trackbg: #eeece6; --tick: #d8d5cc;
+    --blue: #cfe3f8;   --blue-d: #4f8ccb;
+    --mint: #cdeedd;   --mint-d: #3f9d73;
+    --peach: #fddcc8;  --peach-d: #db7a3f;
+    --lilac: #ddd5f6;  --lilac-d: #7b66c9;
+    --butter: #fbeab0; --butter-d: #c49a17;
+    --rose: #f8d3e1;   --rose-d: #cb5f92;
+    --gray: #e2e2e2;   --gray-d: #8a8a8a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  h1, h2, h3, h4 { line-height: 1.3; margin: 0; }
+  p { margin: 0 0 12px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+  .muted { color: var(--ink2); } .small { font-size: 14px; } .mt { margin-top: 16px; }
+  .note { font-size: 13px; color: var(--ink2); margin: 12px 0 0; }
+
+  /* menu */
+  .top { position: sticky; top: 0; z-index: 50; background: rgba(251,250,247,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .top .wrap { display: flex; align-items: center; gap: 18px; height: 56px; }
+  .brand { font-weight: 700; white-space: nowrap; text-decoration: none; color: var(--ink); }
+  nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 1; justify-content: flex-end; }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { text-decoration: none; padding: 6px 12px; border-radius: 8px; font-size: 14px; color: var(--ink2); white-space: nowrap; }
+  nav a:hover { background: var(--blue); color: var(--ink); }
+  nav a.active { background: var(--ink); color: #fff; }
+  @media (max-width: 760px) { .brand { display: none; } nav { justify-content: flex-start; } }
+
+  /* hero */
+  .hero { padding: 56px 0 44px; background: #f1f6fc; border-bottom: 1px solid var(--line); }
+  .hero h1 { font-size: clamp(28px, 4.6vw, 40px); max-width: 760px; letter-spacing: -.01em; }
+  .hero .lead { font-size: 18px; color: var(--ink2); max-width: 640px; margin: 14px 0 28px; }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .stat { background: #fff; border: 1px solid var(--line); border-top: 4px solid var(--blue-d); border-radius: 10px; padding: 14px 16px; }
+  .stat .num { font-size: 26px; font-weight: 700; line-height: 1.2; }
+  .stat .lbl { font-size: 14px; color: var(--ink2); margin-top: 4px; line-height: 1.45; }
+
+  /* bagian */
+  section.band { padding: 60px 0; }
+  section.band:nth-of-type(even) { background: var(--alt); }
+  .sec-head { margin-bottom: 24px; max-width: 720px; }
+  h2 { font-size: clamp(23px, 3.4vw, 30px); }
+  .sec-head p { color: var(--ink2); margin-top: 8px; }
+  h3 { font-size: 17px; margin-bottom: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .g2x { grid-template-columns: repeat(2, 1fr); }
+  .g3 { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  @media (max-width: 760px) { .g2x { grid-template-columns: 1fr; } }
+
+  /* alur */
+  .pipe { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .node { position: relative; border-radius: 10px; padding: 14px 12px; border: 2px solid; }
+  .node .no { font-size: 12px; font-weight: 700; color: var(--ink2); }
+  .node h4 { font-size: 15px; margin: 2px 0 4px; }
+  .node p { font-size: 13px; color: var(--ink2); margin: 0; line-height: 1.45; }
+  .node:not(:last-child)::after { content: "\2192"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: var(--ink2); z-index: 2; }
+  @media (max-width: 900px) { .pipe { grid-template-columns: repeat(2, 1fr); } .node::after { display: none; } }
+  @media (max-width: 520px) { .pipe { grid-template-columns: 1fr; } }
+
+  /* meter (batang berbatas) */
+  .brow { display: grid; grid-template-columns: minmax(130px, 230px) 1fr; gap: 14px; align-items: center; padding: 4px 6px; border-radius: 8px; }
+  .brow:not(.scale):hover, .brow:focus-visible { background: #f5f4f0; outline: none; }
+  .brow .nm { font-size: 14px; line-height: 1.3; }
+  .brow .nm small { display: block; color: var(--ink2); font-size: 12px; }
+  .stack .brow { grid-template-columns: 1fr; gap: 3px; }
+  .stack .brow.scale .nm { display: none; }
+  .mtr { position: relative; height: 28px; border-radius: 8px; background-color: var(--trackbg);
+    background-image: linear-gradient(90deg, transparent calc(25% - 1px), var(--tick) calc(25% - 1px) 25%, transparent 25% calc(50% - 1px), var(--tick) calc(50% - 1px) 50%, transparent 50% calc(75% - 1px), var(--tick) calc(75% - 1px) 75%, transparent 75%); }
+  .mfill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 8px; border: 2px solid; min-width: 6px; }
+  .mval { position: absolute; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .mval.inl { left: 10px; }
+  .whisk { position: absolute; top: 13px; height: 0; border-top: 2px solid var(--ink); }
+  .whisk::before, .whisk::after { content: ""; position: absolute; top: -6px; height: 10px; border-left: 2px solid var(--ink); }
+  .whisk::before { left: 0; } .whisk::after { right: 0; }
+  .scale .sc { position: relative; height: 16px; font-size: 11px; color: var(--ink2); }
+  .scale .sc span { position: absolute; transform: translateX(-50%); top: 0; }
+  .scale .sc span:first-child { transform: none; } .scale .sc span:last-child { transform: translateX(-100%); }
+  .c-gray { background: var(--gray); border-color: var(--gray-d); }
+  .c-blue { background: var(--blue); border-color: var(--blue-d); }
+  .c-mint { background: var(--mint); border-color: var(--mint-d); }
+  .c-lilac { background: var(--lilac); border-color: var(--lilac-d); }
+  .c-peach { background: var(--peach); border-color: var(--peach-d); }
+  .c-rose { background: var(--rose); border-color: var(--rose-d); }
+  .c-butter { background: var(--butter); border-color: var(--butter-d); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--ink2); margin-bottom: 12px; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 2px solid; margin-right: 6px; vertical-align: -2px; }
+
+  .tabs { display: inline-flex; background: var(--trackbg); border-radius: 8px; padding: 3px; gap: 2px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { border: 0; background: transparent; font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 6px; cursor: pointer; color: var(--ink2); }
+  .tabs button[aria-selected="true"] { background: #fff; color: var(--ink); font-weight: 700; }
+  .explain { font-size: 14px; color: var(--ink2); margin-bottom: 10px; }
+
+  .donut-wrap { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+
+  /* pendekatan */
+  .ap-vis { background: #f7f6f2; border-radius: 10px; padding: 14px; margin: 10px 0; display: flex; flex-direction: column; gap: 8px; align-items: center; font-size: 13px; }
+  .chip { display: inline-block; font-size: 12px; padding: 1px 9px; border-radius: 999px; margin: 2px; border: 1px solid; background: #fff; }
+  .gm { border-radius: 8px; padding: 7px 12px; text-align: center; font-weight: 600; font-size: 13px; border: 2px solid; }
+  .row-v { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .lnk { color: var(--ink2); font-size: 12px; text-align: center; }
+  .analogy { font-size: 14px; color: var(--ink2); }
+  .blend { height: 44px; display: flex; border-radius: 8px; overflow: hidden; border: 2px solid var(--ink); font-weight: 700; font-size: 13px; width: 100%; }
+  .blend div { display: flex; align-items: center; justify-content: center; transition: width .2s; white-space: nowrap; overflow: hidden; }
+  input[type=range] { width: 100%; accent-color: var(--lilac-d); margin: 10px 0 4px; }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btns button { border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 6px; cursor: pointer; }
+  .btns button:hover { background: var(--lilac); }
+
+  /* uji */
+  .test3 { display: grid; grid-template-columns: auto auto auto auto 1fr; gap: 16px; align-items: end; }
+  .test3 .tiles { flex-wrap: nowrap; }
+  .test3 .tile { padding: 8px 11px; font-size: 13px; white-space: nowrap; }
+  @media (max-width: 860px) { .test3 { grid-template-columns: 1fr; } .test3 > .ar { transform: rotate(90deg); justify-self: center; } }
+  .tiles { display: flex; gap: 8px; align-items: center; }
+  .tile { border-radius: 8px; font-weight: 600; border: 2px solid; }
+  .tile small { font-weight: 400; color: var(--ink2); font-size: 11px; }
+  .tile.hid { border-style: dashed; background: #fff; color: var(--ink2); border-color: var(--gray-d); }
+  .ar { color: var(--ink2); font-size: 20px; padding-bottom: 8px; }
+
+  /* slot */
+  .slots { display: flex; gap: 4px; }
+  .slot { width: 26px; height: 26px; border-radius: 6px; border: 2px solid var(--gray-d); background: #fff; }
+  .slot.on { background: var(--mint); border-color: var(--mint-d); }
+  .slot.part { background: linear-gradient(90deg, var(--mint) var(--p), #fff var(--p)); border-color: var(--mint-d); }
+  .srow { display: grid; grid-template-columns: minmax(150px, 220px) auto 1fr; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .srow:last-child { border-bottom: 0; }
+  @media (max-width: 760px) { .srow { grid-template-columns: 1fr; gap: 6px; } }
+
+  /* timeline */
+  .tl { position: relative; padding-left: 30px; display: grid; gap: 14px; }
+  .tl::before { content: ""; position: absolute; left: 10px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+  .tli { position: relative; }
+  .tli .pin { position: absolute; left: -30px; top: 20px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: #fff; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 6px; margin-bottom: 6px; }
+  .res { font-size: 15px; margin-top: 10px; }
+  .res b { color: var(--ink2); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; }
+  .ba { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .ba .box { padding: 7px 12px; border-radius: 8px; border: 2px solid; font-weight: 700; font-size: 15px; }
+  .ba small { display: block; font-weight: 400; color: var(--ink2); font-size: 12px; }
+
+  .call { border-radius: 12px; padding: 18px 20px; border: 2px solid; }
+  .call p:last-child { margin-bottom: 0; }
+  ul.clean { margin: 0; padding-left: 20px; } ul.clean li { margin-bottom: 7px; }
+  .tip { position: fixed; z-index: 100; pointer-events: none; opacity: 0; transition: opacity .1s; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(40,50,70,.16); padding: 9px 12px; font-size: 13px; max-width: 270px; line-height: 1.5; }
+  .tip b { display: block; margin-bottom: 2px; } .tip div { color: var(--ink2); }
+  details summary { cursor: pointer; font-size: 14px; color: var(--blue-d); font-weight: 600; margin-top: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink2); font-size: 13px; } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .tw { overflow-x: auto; }
+  svg text { font-family: inherit; }
+  footer { background: #2b2f3a; color: #cfd3dc; padding: 26px 0; font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+  .fast * { transition: none !important; animation: none !important; }
+
+  /* contoh alur (animasi) */
+  .walk { padding: 0; overflow: hidden; }
+  .wctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); background: #fafaf8; }
+  .wctl button { border: 1px solid var(--line); background: #fff; font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 8px; cursor: pointer; color: var(--ink); }
+  .wctl button:hover:not(:disabled) { background: var(--blue); }
+  .wctl button:disabled { opacity: .4; cursor: default; }
+  .wctl button.main { background: var(--ink); color: #fff; border-color: var(--ink); min-width: 92px; }
+  .wctl .sp { flex: 1; }
+  .wchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 18px 0; }
+  .wchip { border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 999px; cursor: pointer; color: var(--ink2); }
+  .wchip.on { background: var(--blue); border-color: var(--blue-d); color: var(--ink); font-weight: 700; }
+  .wchip.done { background: var(--mint); border-color: var(--mint-d); color: var(--ink); }
+  .wprog { height: 3px; background: var(--trackbg); margin: 12px 18px 0; border-radius: 3px; overflow: hidden; }
+  .wprog i { display: block; height: 100%; width: 0; background: var(--blue-d); }
+  .wbody { padding: 18px 22px 22px; }
+  .wbody h3 { font-size: 20px; }
+  .wdesc { color: var(--ink2); max-width: 760px; margin: 4px 0 14px; }
+  .wstage { min-height: 400px; position: relative; }
+  .wcap { margin-top: 12px; padding: 10px 14px; border-left: 4px solid var(--butter-d); background: #fffbea; border-radius: 0 8px 8px 0; font-size: 14px; min-height: 44px; transition: opacity .4s; }
+  .wrow { display: grid; grid-template-columns: minmax(150px, 250px) 1fr 86px; gap: 12px; align-items: center; padding: 4px 0; }
+  .wrow .nm { font-size: 14px; line-height: 1.3; }
+  .wrow .nm small { display: block; color: var(--ink2); font-size: 12px; }
+  .wrow .wv { font-size: 13px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .walk .mfill { transition: width .9s cubic-bezier(.2,.7,.2,1); }
+  .whead { font-size: 13px; font-weight: 700; color: var(--ink2); margin: 14px 0 4px; text-transform: uppercase; letter-spacing: .05em; transition: opacity .35s; }
+  .whead:first-child { margin-top: 0; }
+  .fadein { animation: fin .5s ease both; }
+  @keyframes fin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .wgroup { margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
+  .wgroup:last-child { border-bottom: 0; }
+  .wgroup .gn { font-weight: 700; font-size: 14px; margin: 4px 0 0; }
+  .wform { font-size: 13px; color: var(--ink2); margin: 0 0 4px 0; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .5s; }
+  .wform.show { opacity: 1; }
+  .wstat { display: inline-block; background: var(--blue); border: 2px solid var(--blue-d); border-radius: 8px; padding: 4px 12px; font-weight: 700; font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+  .wl { position: relative; overflow: hidden; max-height: 48px; transition: max-height .6s ease, opacity .5s, padding .6s; }
+  .wl.out { opacity: .35; }
+  .wl.out .nm { text-decoration: line-through; }
+  .wl.gone { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; }
+  .wtag { font-size: 12px; font-weight: 700; color: var(--rose-d); text-align: right; }
+  .rk { position: relative; }
+  .rkrow { position: absolute; left: 0; right: 0; height: 46px; display: grid; grid-template-columns: 28px minmax(140px, 250px) 1fr 70px 64px; gap: 10px; align-items: center; transition: transform .8s cubic-bezier(.2,.7,.2,1), opacity .5s; }
+  .rkrow .no { width: 24px; height: 24px; border-radius: 50%; background: var(--trackbg); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+  .rkrow .nm { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rkrow .wv { font-size: 13px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .rkrow .chg { font-size: 12px; font-weight: 700; text-align: right; }
+  .chg.up { color: var(--mint-d); } .chg.down { color: var(--rose-d); } .chg.new { color: var(--lilac-d); }
+  .rkmtr { position: relative; height: 22px; border-radius: 6px; background: var(--trackbg); overflow: hidden; }
+  .rkmtr i { position: absolute; top: 0; bottom: 0; transition: width .8s cubic-bezier(.2,.7,.2,1), left .8s cubic-bezier(.2,.7,.2,1); }
+  .wslide { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+  .wslide input[type=range] { flex: 1; min-width: 180px; margin: 0; }
+  .wslide button { border: 1px solid var(--line); background: #fff; font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 6px; cursor: pointer; }
+  .wslide button:hover { background: var(--lilac); }
+  @media (max-width: 700px) {
+    .wrow { grid-template-columns: 1fr 76px; }
+    .wrow .nm { grid-column: 1 / -1; }
+    .rkrow { grid-template-columns: 24px 1fr 60px; } .rkrow .rkmtr, .rkrow .chg { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="wrap">
+    <a class="brand" href="#ringkasan">Rekomendasi Game Steam</a>
+    <nav id="nav" aria-label="Menu halaman">
+      <a href="#ringkasan">Ringkasan</a>
+      <a href="#contoh">Contoh</a>
+      <a href="#alur">Alur</a>
+      <a href="#data">Data</a>
+      <a href="#pendekatan">Pendekatan</a>
+      <a href="#pengujian">Pengujian</a>
+      <a href="#eksplorasi">Eksplorasi</a>
+      <a href="#hybrid">Hybrid</a>
+      <a href="#hasil">Hasil</a>
+      <a href="#temuan">Temuan</a>
+      <a href="#lanjut">Kesimpulan</a>
+    </nav>
+  </div>
+</div>
+
+<!-- RINGKASAN -->
+<header class="hero" id="ringkasan">
+  <div class="wrap">
+    <h1>Sistem rekomendasi game Steam: alur kerja dan perkembangannya</h1>
+    <p class="lead">Rangkuman dari notebook <em>Recommender_System2.ipynb</em> (versi rapi): bagaimana saran game dibuat, kenapa tiap keputusan diambil, dan seberapa baik hasilnya.</p>
+    <div class="stats">
+      <div class="stat"><div class="num">70.489</div><div class="lbl">catatan game yang dimainkan, dari 11.350 pemain</div></div>
+      <div class="stat"><div class="num">99,8%</div><div class="lbl">kombinasi pemain dan game yang kosong (data sangat jarang)</div></div>
+      <div class="stat"><div class="num">0,087 → 0,285</div><div class="lbl">skor urutan hybrid lama dan hybrid baru pada data uji</div></div>
+      <div class="stat"><div class="num">30% → 2%</div><div class="lbl">pemain validasi yang tidak mendapat saran sama sekali, dengan 5 pemain mirip vs 1.000 pemain mirip</div></div>
+    </div>
+    <div class="call c-blue mt" style="border-color:var(--blue-d)">
+      <h3>Ringkasan dalam tiga kalimat</h3>
+      <ol class="clean small" style="margin:0">
+        <li><b>Datanya sangat jarang dan condong ke game populer</b> (median pemain hanya punya 1 game), sehingga cara paling sederhana, yaitu menyarankan game terpopuler, sudah sulit dikalahkan.</li>
+        <li><b>Setiap metode punya kelebihan dan kelemahan sendiri</b>: pemain mirip akurat tetapi sempit, game-ke-game beragam tetapi hanya sama akuratnya dengan terpopuler, dan kemiripan ciri game lemah tetapi sangat beragam.</li>
+        <li><b>Hybrid baru menggabungkan empat sumber skor dengan bobot yang disetel</b>: 58,2% pemain menemukan minimal satu game tersembunyinya (terpopuler: 46,6%), dengan keragaman 33,6% katalog (terpopuler: 1,1%).</li>
+      </ol>
+    </div>
+  </div>
+</header>
+
+<!-- CONTOH ALUR -->
+<section class="band" id="contoh">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Contoh alur: satu pemain, dari riwayat sampai saran</h2>
+      <p>Memakai pemain nyata dari data (ID 151603712, 21 game dimainkan). Semua angka dihitung ulang dari fungsi rekomendasi di notebook. Animasi berjalan otomatis; bisa dijeda atau dilompati per langkah.</p>
+    </div>
+    <div class="card walk" id="walk">
+      <div class="wctl">
+        <button type="button" class="main" id="wPlay">Putar</button>
+        <button type="button" id="wPrev">Sebelumnya</button>
+        <button type="button" id="wNext">Berikutnya</button>
+        <button type="button" id="wRestart">Ulang dari awal</button>
+        <span class="sp"></span>
+        <span class="small muted" id="wCount"></span>
+      </div>
+      <div class="wchips" id="wChips" role="tablist" aria-label="Langkah contoh"></div>
+      <div class="wprog"><i id="wProg"></i></div>
+      <div class="wbody">
+        <h3 id="wTitle"></h3>
+        <p class="wdesc" id="wDesc"></p>
+        <div class="wstage" id="wStage"><p class="muted">Gulir ke sini untuk memulai contoh.</p></div>
+        <div class="wcap" id="wCap"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ALUR -->
+<section class="band" id="alur">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>1. Alur kerja</h2>
+      <p>Dari data mentah sampai daftar saran, dalam enam tahap.</p>
+    </div>
+    <div class="pipe">
+      <div class="node c-blue"><span class="no">1</span><h4>Kumpulkan</h4><p>Katalog game dan catatan siapa memainkan apa</p></div>
+      <div class="node c-mint"><span class="no">2</span><h4>Bersihkan</h4><p>Pakai catatan "dimainkan"; jam main diperhalus</p></div>
+      <div class="node c-butter"><span class="no">3</span><h4>Gabungkan</h4><p>Cocokkan nama game dari dua sumber</p></div>
+      <div class="node c-peach"><span class="no">4</span><h4>Siapkan pengujian</h4><p>Sembunyikan sebagian game, tentukan ukuran nilai</p></div>
+      <div class="node c-lilac"><span class="no">5</span><h4>Coba metode</h4><p>Terpopuler, kemiripan game, pemain mirip, game-ke-game</p></div>
+      <div class="node c-rose"><span class="no">6</span><h4>Gabungkan metode</h4><p>Hybrid empat komponen dengan bobot yang disetel</p></div>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="card">
+        <h3>Baris data yang dipakai</h3>
+        <p class="muted small">Persentase terhadap 200.000 baris mentah.</p>
+        <div id="funRows" class="stack"></div>
+      </div>
+      <div class="card">
+        <h3>Pemain yang dipakai</h3>
+        <p class="muted small">Persentase terhadap 12.393 pemain di data mentah. Pemain uji harus punya minimal 3 game agar sebagian bisa disembunyikan.</p>
+        <div id="funUsers" class="stack"></div>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h3>Peta notebook: bagian mana menjawab apa</h3>
+      <div class="tw"><table>
+        <thead><tr><th>Bagian</th><th>Isi</th><th>Pertanyaan yang dijawab</th></tr></thead>
+        <tbody>
+          <tr><td>0 sampai 1</td><td>Setup dan eksplorasi data</td><td>Data apa yang ada? Baris "dibeli" dipakai atau tidak?</td></tr>
+          <tr><td>2</td><td>EDA</td><td>Seberapa jarang datanya? Seberapa condong ke game populer?</td></tr>
+          <tr><td>3</td><td>Persiapan data</td><td>Bagaimana dua sumber disatukan, dan seberapa bersih hasilnya?</td></tr>
+          <tr><td>4</td><td>Kerangka evaluasi</td><td>Bagaimana model dinilai, dan kenapa memakai ukuran tertentu?</td></tr>
+          <tr><td>5</td><td>Eksplorasi metode</td><td>Terpopuler, kemiripan game, pemain mirip, game-ke-game, dan SVD: mana yang layak dipakai?</td></tr>
+          <tr><td>6</td><td>Hybrid</td><td>Kenapa hybrid lama gagal, dan apa yang membuat hybrid baru berhasil?</td></tr>
+          <tr><td>7 sampai 9</td><td>Hasil akhir, fungsi rekomendasi, kesimpulan</td><td>Seberapa baik di data uji, dan bagaimana dipakai untuk satu pemain?</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<!-- DATA -->
+<section class="band" id="data">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>2. Data yang dipakai</h2>
+      <p>Datanya jarang dan condong ke game populer. Dua sifat ini menentukan metode mana yang masuk akal.</p>
+    </div>
+    <div class="grid g2x">
+      <div class="card">
+        <h3>Game yang dibeli tetapi tidak dimainkan</h3>
+        <div class="donut-wrap">
+          <svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="45 persen game yang dibeli tidak pernah dimainkan">
+            <circle cx="75" cy="75" r="56" fill="none" stroke="#cdeedd" stroke-width="26"/>
+            <circle id="donutArc" cx="75" cy="75" r="56" fill="none" stroke="#f1b08a" stroke-width="26" stroke-dasharray="0 352" transform="rotate(-90 75 75)"/>
+            <text x="75" y="73" text-anchor="middle" font-size="26" font-weight="700" fill="#2b2f3a">45%</text>
+            <text x="75" y="93" text-anchor="middle" font-size="11" fill="#5b6270">tak dimainkan</text>
+          </svg>
+          <div class="small">
+            <p><b>58.327</b> dari <b>128.804</b> pasangan pemain-game yang dibeli tidak pernah dimainkan. Dibeli hanya berarti "punya", bukan "suka", jadi hanya catatan "dimainkan" yang dipakai sebagai tanda minat.</p>
+            <p class="muted" style="margin:0"><i style="display:inline-block;width:12px;height:12px;background:#f1b08a;border-radius:3px"></i> tidak dimainkan &nbsp; <i style="display:inline-block;width:12px;height:12px;background:#cdeedd;border-radius:3px"></i> dimainkan</p>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Jumlah game per pemain</h3>
+        <p class="muted small">Persentase pemain yang memainkan paling banyak N game. Median hanya 1 game, sehingga sulit mencari "pemain yang mirip".</p>
+        <div id="chUsers" class="stack"></div>
+      </div>
+      <div class="card">
+        <h3>Dominasi game populer</h3>
+        <p class="muted small">Porsi seluruh catatan permainan yang dipegang game teratas. Inilah sebab "game terpopuler" jadi pembanding yang kuat.</p>
+        <div id="chTail" class="stack"></div>
+      </div>
+      <div class="card">
+        <h3>Nama game yang berhasil dicocokkan</h3>
+        <p class="muted small">Setelah nama dirapikan, dibandingkan dengan katalog. Sisanya beda penulisan atau tidak ada di katalog, dan tidak bisa direkomendasikan.</p>
+        <div id="chMerge" class="stack"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PENDEKATAN -->
+<section class="band" id="pendekatan">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>3. Empat cara memberi saran, lalu digabung</h2>
+      <p>Gambar pada kartu adalah ilustrasi cara kerja, bukan data asli.</p>
+    </div>
+    <div class="grid g3">
+      <div class="card">
+        <h3>Terpopuler</h3>
+        <p class="small muted">Menyarankan game dengan pemain terbanyak yang belum dimainkan.</p>
+        <div class="ap-vis">
+          <div class="gm" style="border-color:var(--gray-d);background:var(--gray)">Game A: 4.841 pemain</div>
+          <div class="gm" style="border-color:var(--gray-d);background:var(--gray)">Game B: 2.323 pemain</div>
+          <div class="lnk">daftar yang sama untuk semua orang</div>
+        </div>
+        <p class="analogy">Seperti rak "terlaris" di toko: semua pengunjung melihat daftar yang sama.</p>
+        <p class="small" style="margin:0"><b>Kelebihan:</b> sederhana dan di data ini sulit dikalahkan. <b>Kekurangan:</b> tidak personal; hanya sekitar 1% katalog yang pernah disarankan.</p>
+      </div>
+      <div class="card">
+        <h3>Kemiripan game</h3>
+        <p class="small muted">Mencari game yang cirinya mirip dengan yang sudah dimainkan.</p>
+        <div class="ap-vis">
+          <div class="gm" style="border-color:var(--blue-d);background:var(--blue)">Game yang Anda mainkan</div>
+          <div><span class="chip" style="border-color:var(--blue-d)">RPG</span><span class="chip" style="border-color:var(--blue-d)">Dunia terbuka</span><span class="chip" style="border-color:var(--blue-d)">1 pemain</span></div>
+          <div class="lnk">ciri mirip</div>
+          <div class="gm" style="border-color:var(--lilac-d);background:var(--lilac)">Game lain dengan ciri serupa</div>
+        </div>
+        <p class="analogy">Seperti toko buku yang menyarankan novel misteri lain kepada pembaca novel misteri.</p>
+        <p class="small" style="margin:0"><b>Kelebihan:</b> sangat beragam, bisa menyarankan game kurang populer. <b>Kekurangan:</b> lemah sendirian; tidak tahu selera orang lain.</p>
+      </div>
+      <div class="card">
+        <h3>Pemain yang mirip</h3>
+        <p class="small muted">Mencari pemain dengan riwayat mirip, lalu menyarankan game yang mereka mainkan.</p>
+        <div class="ap-vis">
+          <div class="row-v">
+            <div class="gm" style="border-color:var(--blue-d);background:var(--blue)">Anda<br><small>main A, B</small></div>
+            <div class="lnk">mirip</div>
+            <div class="gm" style="border-color:var(--lilac-d);background:var(--lilac)">Pemain lain<br><small>main A, B, C</small></div>
+          </div>
+          <div class="lnk">C belum Anda coba</div>
+          <div class="gm" style="border-color:var(--mint-d);background:var(--mint)">Saran: game C</div>
+        </div>
+        <p class="analogy">Seperti teman dengan selera mirip yang bilang, "kalau suka itu, coba ini."</p>
+        <p class="small" style="margin:0"><b>Kelebihan:</b> personal dan akurat. <b>Kekurangan:</b> butuh banyak pemain mirip (lihat bagian 5), dan hasilnya cenderung sempit.</p>
+      </div>
+      <div class="card">
+        <h3>Game yang dimainkan orang yang sama</h3>
+        <p class="small muted">Dua game dianggap mirip bila dimainkan oleh orang-orang yang sama (bukan karena cirinya).</p>
+        <div class="ap-vis">
+          <div class="gm" style="border-color:var(--blue-d);background:var(--blue)">Anda main game A</div>
+          <div class="lnk">banyak pemain A juga main B</div>
+          <div class="gm" style="border-color:var(--mint-d);background:var(--mint)">Saran: game B</div>
+        </div>
+        <p class="analogy">Seperti "pembeli produk ini juga membeli" di toko online.</p>
+        <p class="small" style="margin:0"><b>Kelebihan:</b> akurasi setara terpopuler tetapi jauh lebih beragam. <b>Kekurangan:</b> butuh data perilaku yang cukup.</p>
+      </div>
+      <div class="card" style="grid-column: span 2">
+        <h3>Gabungan (hybrid)</h3>
+        <p class="small muted">Menjumlahkan skor keempat cara dengan bobot. Klik untuk membandingkan komposisi bobot.</p>
+        <div class="ap-vis" style="align-items:stretch">
+          <div class="blend" id="blend"></div>
+          <div class="small" id="blendTxt"></div>
+          <div class="small muted" id="blendLeg"></div>
+          <div class="btns" id="blendBtns">
+            <button type="button" data-p="lama">Hybrid lama (kemiripan game 50 : pemain mirip 50)</button>
+            <button type="button" data-p="baru">Hybrid baru (0,2 / 0,2 / 0,2 / 0,4)</button>
+            <button type="button" data-p="pop">Terpopuler saja</button>
+            <button type="button" data-p="item">Game-ke-game saja</button>
+          </div>
+        </div>
+        <p class="analogy" style="margin:0">Seperti menimbang saran teman, ulasan, rak terlaris, dan "pembeli juga membeli" sekaligus.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PENGUJIAN -->
+<section class="band" id="pengujian">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>4. Cara menguji dan ukuran yang dipakai</h2>
+      <p>Sebelum mencoba metode apa pun, penggaris ditetapkan dulu supaya semua perbandingan adil.</p>
+    </div>
+
+    <div class="card">
+      <h3>Sembunyikan sebagian game, lalu tebak</h3>
+      <p class="muted small">Contoh satu pemain dengan 5 game. Sekitar 20% game tiap pemain disembunyikan. Sistem hanya melihat sisanya, lalu diminta memberi 10 saran.</p>
+      <div class="test3">
+        <div>
+          <div class="small muted" style="margin-bottom:6px">1. Pemain punya 5 game</div>
+          <div class="tiles">
+            <div class="tile c-blue">Game 1</div><div class="tile c-blue">Game 2</div><div class="tile c-blue">Game 3</div><div class="tile c-blue">Game 4</div>
+            <div class="tile hid">Game 5<br><small>disembunyikan</small></div>
+          </div>
+        </div>
+        <span class="ar">→</span>
+        <div>
+          <div class="small muted" style="margin-bottom:6px">2. Sistem hanya melihat Game 1-4</div>
+          <div class="tile c-mint" style="padding:8px 11px;font-size:13px">Memberi 10 saran</div>
+        </div>
+        <span class="ar">→</span>
+        <div>
+          <div class="small muted" style="margin-bottom:6px">3. Dicocokkan</div>
+          <div class="tile c-butter" style="padding:8px 11px;font-size:13px">Apakah Game 5 ada di 10 saran itu?</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="card">
+        <h3>Dua kelompok pemain: validasi dan uji</h3>
+        <p class="muted small">Dari 10.569 pemain, hanya yang punya minimal 3 game (3.012 pemain) yang bisa dinilai.</p>
+        <div id="chSplit" class="stack"></div>
+        <ul class="clean small mt">
+          <li><b>Validasi (1.506 pemain):</b> dipakai untuk <i>memilih pengaturan</i>, misalnya jumlah pemain mirip dan bobot hybrid.</li>
+          <li><b>Uji (1.506 pemain):</b> dipakai <i>sekali saja</i> di akhir untuk laporan. Karena tidak dipakai memilih apa pun, angkanya jujur.</li>
+          <li>Game yang sudah dimainkan tidak pernah disarankan lagi.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Garis hitam pada batang: rentang ketidakpastian</h3>
+        <p class="small">Jumlah pemain terbatas, jadi setiap angka punya rentang ketidakpastian (selang kepercayaan 95%). <b>Bila dua rentang saling tumpang tindih, selisihnya belum bisa dipastikan nyata</b> dan dianggap noise.</p>
+        <p class="small muted" style="margin:0">Untuk membandingkan dua model dengan lebih tajam, notebook juga menghitung selisih pada pemain yang sama (selisih berpasangan). Tanda "signifikan" di halaman ini berasal dari uji itu.</p>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h3>Lima ukuran, lima pertanyaan</h3>
+      <p class="muted small">Satu angka saja tidak cukup. Semua dihitung untuk 10 saran teratas.</p>
+      <div class="tw"><table>
+        <thead><tr><th>Ukuran</th><th>Pertanyaan yang dijawab</th><th>Kenapa dipakai</th></tr></thead>
+        <tbody>
+          <tr><td><b>Tebakan benar</b> (HitRate)</td><td>Berapa persen pemain yang minimal satu game tersembunyinya muncul di 10 saran?</td><td>Paling mudah dibaca, dan realistis: pemain puas bila menemukan satu game bagus.</td></tr>
+          <tr><td><b>Skor urutan</b> (NDCG)</td><td>Apakah tebakan benar muncul di urutan atas?</td><td>Satu-satunya ukuran yang menilai <i>urutan</i>. <b>Ukuran utama untuk memilih pengaturan.</b></td></tr>
+          <tr><td><b>Keragaman saran</b> (Coverage)</td><td>Berapa persen katalog yang pernah disarankan?</td><td>Mencegah tertipu: model yang menyarankan game yang sama untuk semua orang bisa tampak akurat tetapi tidak personal.</td></tr>
+          <tr><td>Recall</td><td>Dari game yang disukai pemain, berapa yang berhasil ditemukan?</td><td>Mengukur kelengkapan; cocok karena tiap pemain hanya punya sekitar 3 game tersembunyi.</td></tr>
+          <tr><td>Precision</td><td>Dari 10 saran, berapa yang benar?</td><td>Nilainya kecil secara alami (maksimum mustahil tinggi), jadi hanya dipakai sebagai pelengkap.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card mt">
+      <h3>Kenapa urutan penting: contoh hitungan</h3>
+      <p class="muted small">Pemain punya 2 game tersembunyi (<b>A</b> dan <b>D</b>). Model memberi 5 saran. Kotak hijau adalah tebakan benar.</p>
+      <div id="ndcgDemo"></div>
+      <p class="note">Ukuran tebakan benar, Recall, dan HitRate sama untuk tiga urutan pertama (semuanya menemukan A dan D), tetapi skor urutan turun saat game yang benar bergeser ke bawah.</p>
+    </div>
+  </div>
+</section>
+
+<!-- EKSPLORASI -->
+<section class="band" id="eksplorasi">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>5. Eksplorasi metode satu per satu</h2>
+      <p>Tiap metode dicoba dengan cara uji yang sama. Semua angka di bagian ini dari <b>pemain validasi</b> (data uji belum disentuh). Skor urutan; garis hitam adalah rentang ketidakpastian.</p>
+    </div>
+    <div class="grid" style="gap:18px">
+
+      <div class="card">
+        <span class="tag c-gray">5.1</span>
+        <h3>Titik awal: acak dan terpopuler</h3>
+        <p class="small muted">Sebelum membangun model pintar, perlu tahu seberapa jauh skor bisa dicapai tanpa kepintaran sama sekali.</p>
+        <div id="chBase"></div>
+        <p class="res"><b>Hasil</b>Acak hampir nol (lantai terbawah, tetapi keragamannya 99,8% karena menyebar ke seluruh katalog: keragaman tinggi saja bukan tanda model bagus). Terpopuler jauh di atasnya, dan dua versinya (hitung pemain atau total jam) hampir sama, jadi dipakai yang paling sederhana. Harganya, keragamannya hanya 1,1% katalog.</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-lilac">5.2</span>
+        <h3>Kemiripan game (berdasarkan ciri)</h3>
+        <p class="small muted">Ciri game (genre, kategori, tag) diubah menjadi angka, lalu kemiripan dihitung dengan <i>cosine</i>, yang mengukur kesamaan pola dan tidak terpengaruh jumlah ciri. Dicoba empat cara membaca ciri dan dua cara memilih acuan pemain: satu game yang paling lama dimainkan, atau profil seluruh game pemain.</p>
+        <div id="chContent"></div>
+        <p class="res"><b>Hasil</b>Semuanya jauh di bawah terpopuler. Dengan satu game acuan, tiga cara membaca ciri tidak bisa dibedakan, dan deskripsi saja paling lemah. Profil pemain hanya membantu bila cirinya juga lebih baik (ciri utuh + deskripsi: 0,081); dengan ciri awal ia justru sedikit lebih buruk. Keragamannya tinggi (44 sampai 57% katalog), itu alasan kemiripan game tetap dipakai sebagai komponen hybrid.</p>
+        <p class="note">Jarak <i>KNN</i> dengan ukuran cosine menghasilkan nilai kemiripan yang sama persis dengan cosine similarity (100% dari 300 game uji). Jadi keduanya bukan dua metode berbeda.</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-blue">5.3</span>
+        <h3>Pemain mirip: berapa banyak pemain mirip yang dipakai?</h3>
+        <p class="small muted">Pertanyaan utama untuk metode ini. Jumlah pemain mirip (k) diuji dari 1 sampai 5.000.</p>
+        <div id="chK"></div>
+        <p class="small" style="margin:14px 0 4px"><b>Kenapa 5 pemain mirip gagal dan 1.000 berhasil?</b> Ukuran bantu pada pemain validasi:</p>
+        <div class="tw"><table>
+          <thead><tr><th>Pemain mirip</th><th class="n">Game kandidat</th><th class="n">Slot terisi dari 10</th><th class="n">Pemain tanpa saran</th><th class="n">Tebakan benar</th><th class="n">Keragaman</th><th class="n">Sama dengan terpopuler</th></tr></thead>
+          <tbody id="tbK"></tbody>
+        </table></div>
+        <div class="call c-butter mt" style="border-color:var(--butter-d)">
+          <h3>Penyebabnya: pemain yang paling mirip sering tidak membawa game baru</h3>
+          <p class="small">Semua pemain mirip memang punya kemiripan di atas 0. Masalahnya, yang paling mirip biasanya pemain dengan <b>sedikit game yang hampir seluruhnya sudah dimainkan pemain target</b>. Contoh nyata (pemain dengan 5 game, 5 pemain mirip terdekat):</p>
+          <div class="tw"><table>
+            <thead><tr><th>Pemain mirip</th><th class="n">Kemiripan</th><th class="n">Jumlah game</th><th class="n">Sudah dimainkan target</th><th class="n">Game baru</th></tr></thead>
+            <tbody>
+              <tr><td>#1</td><td class="n">0,978</td><td class="n">2</td><td class="n">2</td><td class="n"><b>0</b></td></tr>
+              <tr><td>#2</td><td class="n">0,965</td><td class="n">4</td><td class="n">2</td><td class="n">2</td></tr>
+              <tr><td>#3</td><td class="n">0,963</td><td class="n">6</td><td class="n">2</td><td class="n">4</td></tr>
+              <tr><td>#4</td><td class="n">0,962</td><td class="n">2</td><td class="n">2</td><td class="n"><b>0</b></td></tr>
+              <tr><td>#5</td><td class="n">0,961</td><td class="n">2</td><td class="n">2</td><td class="n"><b>0</b></td></tr>
+            </tbody>
+          </table></div>
+          <p class="small" style="margin:10px 0 0">Tiga dari lima tidak membawa game baru sama sekali. Dengan 1.000 pemain mirip, kandidat melimpah dan skor tiap game gabungan banyak pemain, jauh lebih stabil.</p>
+        </div>
+        <p class="res"><b>Hasil</b>Jumlah pemain mirip adalah faktor terbesar: skor naik dari 0,078 (5 pemain) ke 0,242 (1.000 pemain), lalu mendatar (selisih di atas 200 pemain masih dalam noise, jadi 1.000 bukan angka ajaib). Harganya: keragaman turun (29% ke 8% katalog) dan saran makin mirip daftar terpopuler (10% ke 63% sama). Dengan 1.000 pemain, metode ini mengalahkan terpopuler tetapi menjadi "terpopuler yang dibobot kemiripan": akurat, namun sempit.</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-mint">5.4</span>
+        <h3>Game-ke-game (item-based)</h3>
+        <p class="small muted">Kemiripan dihitung dari pola pemain, bukan dari ciri. Contoh nyata: game yang paling mirip dengan Dota 2 menurut dua cara.</p>
+        <div class="tw"><table>
+          <thead><tr><th>Peringkat</th><th>Dari pola pemain (item-based)</th><th>Dari ciri game (kemiripan game)</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Counter-Strike: Global Offensive</td><td>Immortal Empire</td></tr>
+            <tr><td>2</td><td>Left 4 Dead 2</td><td>Prime World</td></tr>
+            <tr><td>3</td><td>Team Fortress 2</td><td>Strife</td></tr>
+            <tr><td>4</td><td>PAYDAY 2</td><td>Block N Load</td></tr>
+            <tr><td>5</td><td>Counter-Strike: Source</td><td>Unturned</td></tr>
+          </tbody>
+        </table></div>
+        <p class="small muted mt">Dua cara memasukkan riwayat (jam main atau sekadar main/tidak) hasilnya hampir sama.</p>
+        <div id="chItem"></div>
+        <p class="res"><b>Hasil</b>Akurasi setara terpopuler (selisih belum nyata), tetapi keragamannya jauh lebih tinggi (sekitar 51% vs 1% katalog). Inilah nilai tambahnya: akurasi tidak turun, tetapi saran jauh lebih personal.</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-rose">5.5</span>
+        <h3>Perangkum pola (SVD)</h3>
+        <p class="small muted">Riwayat semua pemain dirangkum menjadi sedikit "pola selera tersembunyi", lalu dipakai untuk menebak. Diuji dengan 2 sampai 100 pola.</p>
+        <div id="chSvd"></div>
+        <p class="res"><b>Hasil</b>Tidak membantu. Terbaik hanya pada 5 pola (0,168) dan tetap di bawah terpopuler (0,199); makin banyak pola makin buruk. Data per pemain terlalu sedikit (median 1 game, 0,2% terisi) untuk mempelajari selera tersembunyi. Pada pola yang sangat sedikit, model hanya menangkap popularitas. SVD tidak dipakai di hybrid.</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-butter">5.6</span>
+        <h3>Rangkuman: tidak ada satu metode yang unggul di semua hal</h3>
+        <div id="chSum"></div>
+        <p class="res"><b>Hasil</b>Inilah dasar hybrid: pemain mirip untuk akurasi, game-ke-game untuk akurasi dan keragaman sekaligus, kemiripan ciri untuk variasi, dan terpopuler sebagai jaring pengaman.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HYBRID -->
+<section class="band" id="hybrid">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>6. Hybrid: dari lama ke baru</h2>
+      <p>Dari hybrid awal yang gagal, perbaikan satu per satu, sampai hybrid empat komponen. Angka dari pemain validasi.</p>
+    </div>
+    <div class="grid" style="gap:18px">
+
+      <div class="card">
+        <span class="tag c-blue">6.1</span>
+        <h3>Hybrid lama: cara kerja dan kenapa gagal</h3>
+        <ol class="clean small">
+          <li>Ambil 20 game teratas dari kemiripan game (satu game acuan) dan 20 dari pemain mirip (5 pemain).</li>
+          <li>Game yang hanya dinilai satu metode diberi skor 0 oleh metode satunya.</li>
+          <li>Skor diskalakan (min-max), lalu <b>skor = 0,5 × kemiripan game + 0,5 × pemain mirip</b>.</li>
+        </ol>
+        <p class="small" style="margin:10px 0 4px"><b>Skor urutan menurut bobot kemiripan game</b> (0 = hanya pemain mirip, 1 = hanya kemiripan game)</p>
+        <div id="chAlpha"></div>
+        <ul class="clean small mt">
+          <li><b>Bobot terbaik justru 0</b> (pemain mirip murni), seolah kemiripan game tidak membantu. Sebagian ini efek pengisi slot kosong (lihat bagian 8).</li>
+          <li><b>Pemain mirip yang dipakai terlalu lemah</b> (5 pemain). Ini penyebab yang paling terbukti.</li>
+          <li><b>Acuan kemiripan game hanya satu game</b>, dan <b>bobot 0,5 dipilih tanpa dasar</b>.</li>
+          <li><b>Skor yang hilang diisi 0.</b> Kelemahan desain, tetapi pengaruh terukurnya ternyata kecil.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <span class="tag c-peach">6.2</span>
+        <h3>Perbaikan bertahap</h3>
+        <p class="small muted">Tiap langkah mengubah satu hal dari langkah sebelumnya, dan bobotnya disetel di data validasi.</p>
+        <div class="tw"><table>
+          <thead><tr><th>Langkah</th><th>Perubahan</th></tr></thead>
+          <tbody>
+            <tr><td>H1</td><td>Hybrid lama (5 pemain mirip, bobot 0,5)</td></tr>
+            <tr><td>H2</td><td>Bobot disetel di validasi</td></tr>
+            <tr><td>H3</td><td>Pemain mirip diganti 1.000 pemain mirip</td></tr>
+            <tr><td>H4</td><td>Skor penuh: setiap game dinilai kedua metode, tanpa diisi 0</td></tr>
+            <tr><td>H5</td><td>Hybrid baru: empat komponen dengan bobot yang disetel</td></tr>
+          </tbody>
+        </table></div>
+        <div id="chSteps" class="mt"></div>
+        <p class="res"><b>Hasil</b>Lonjakan terbesar datang dari <b>memperbaiki komponen</b> (H2 ke H3: 0,12 ke 0,25), bukan dari rumus penggabungan. Skor penuh (H4) tidak menambah akurasi di data ini. Empat komponen (H5) menaikkan akurasi sekaligus melipatgandakan keragaman: 0,246 ke 0,270, dan 10% ke 35% katalog.</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-mint">6.3</span>
+        <h3>Hybrid baru: empat komponen, bobot yang disetel</h3>
+        <ol class="clean small">
+          <li>Empat skor dihitung untuk <b>semua game</b>: terpopuler, kemiripan game (acuan satu game), pemain mirip (1.000), dan game-ke-game.</li>
+          <li><b>Skala disamakan per pemain</b>: game yang sudah dimainkan dibuang, lalu tiap skor dibagi nilai tertingginya (0 sampai 1).</li>
+          <li>Dijumlahkan dengan bobot. Bobot dicari dengan <b>mencoba 56 kombinasi</b> (kelipatan 0,2 yang berjumlah 1) di data validasi.</li>
+          <li>Diambil bobot dengan skor urutan validasi tertinggi.</li>
+        </ol>
+        <p class="small" style="margin:10px 0 4px"><b>Bobot terpilih</b></p>
+        <div id="chW"></div>
+        <p class="note">Peta bobot cukup datar: banyak kombinasi lain hampir sama bagusnya. Yang kokoh adalah kesimpulan umumnya (gabungan mengalahkan komponen tunggal), bukan nilai bobot persisnya.</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-lilac">6.4</span>
+        <h3>Apa yang terjadi bila satu komponen dibuang?</h3>
+        <p class="small muted">Pencarian bobot diulang tanpa satu komponen. Skor urutan validasi; di samping nama: keragaman dan apakah selisihnya nyata.</p>
+        <div id="chAbl"></div>
+        <p class="res"><b>Hasil</b>Pemain mirip dan game-ke-game adalah tulang punggung (membuang salah satunya paling menurunkan skor; tanpa game-ke-game keragaman jatuh ke 9%). Terpopuler memberi kenaikan kecil tetapi nyata. Kemiripan ciri tidak menambah akurasi yang bisa dibedakan dari noise, tetapi menaikkan keragaman (26% ke 35%). Tidak ada komponen tunggal yang menyamai gabungan.</p>
+      </div>
+
+      <div class="card">
+        <span class="tag c-butter">6.5</span>
+        <h3>Percobaan tambahan: kemiripan ciri dengan profil pemain</h3>
+        <p class="small muted">Kemiripan ciri versi terbaik di 5.2 (profil seluruh game pemain + ciri utuh + deskripsi) ditukar ke dalam hybrid, dengan bobot yang sama.</p>
+        <div class="ba">
+          <div class="box c-blue">0,2696<small>hybrid baru (acuan satu game)</small></div><span class="ar" style="padding:0">→</span>
+          <div class="box c-mint">0,2778<small>dengan profil pemain</small></div>
+          <div class="box c-butter">+0,008<small>selisih nyata, tetapi kecil</small></div>
+        </div>
+        <p class="res"><b>Hasil</b>Selisihnya nyata tetapi kecil (sekitar 3%). Hybrid utama tetap memakai acuan satu game, agar sama dengan notebook awal; varian ini dicatat sebagai perbaikan berikutnya dan belum diuji di data uji.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HASIL -->
+<section class="band" id="hasil">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>7. Hasil akhir pada data uji</h2>
+      <p>Data uji dipakai sekali di sini, dengan semua pengaturan sudah dikunci dari data validasi. 1.506 pemain uji; 10 saran teratas.</p>
+    </div>
+
+    <div class="card">
+      <h3>Perbandingan model</h3>
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" aria-selected="true" data-m="hit">Tebakan benar</button>
+        <button role="tab" aria-selected="false" data-m="ndcg">Skor urutan</button>
+        <button role="tab" aria-selected="false" data-m="cov">Keragaman saran</button>
+      </div>
+      <div class="explain" id="explain"></div>
+      <div class="legend">
+        <span><i class="c-gray"></i>Pembanding sederhana</span>
+        <span><i class="c-blue"></i>Metode tunggal / hybrid lama</span>
+        <span><i class="c-mint"></i>Hybrid baru</span>
+        <span><i class="c-lilac"></i>Tidak dipakai</span>
+      </div>
+      <div id="chMain"></div>
+      <details>
+        <summary>Lihat sebagai tabel</summary>
+        <div class="tw"><table>
+          <thead><tr><th>Model</th><th class="n">Tebakan benar</th><th class="n">Skor urutan</th><th class="n">Keragaman saran</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table></div>
+      </details>
+      <p class="note">Hybrid baru terbaik di ketiga hal sekaligus yang penting: akurasi tertinggi, dengan keragaman 33,6% katalog (pemain mirip 1.000 hanya 8,9%; terpopuler 1,1%).</p>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="card">
+        <h3>Akurat atau beragam?</h3>
+        <p class="muted small">Setiap titik adalah satu model (acak tidak ditampilkan). Makin ke kanan atas, makin akurat sekaligus beragam.</p>
+        <div id="scatter"></div>
+      </div>
+      <div class="card">
+        <h3>Apakah hybrid baru benar-benar lebih baik?</h3>
+        <p class="muted small">Selisih skor urutan pada pemain yang sama: hybrid baru dikurangi pembanding. Garis hitam: rentang ketidakpastian. Semuanya nyata (rentang tidak melewati 0).</p>
+        <div id="chDiff"></div>
+        <p class="note">Selisih tebakan benar juga nyata di semua perbandingan, misalnya +11,6 poin persentase atas terpopuler dan +3,2 poin atas pemain mirip 1.000.</p>
+      </div>
+    </div>
+
+    <div class="card mt">
+      <h3>Fungsi rekomendasi per pemain</h3>
+      <p class="small">Hybrid baru dibungkus menjadi fungsi untuk satu pemain, memakai seluruh data (bukan hanya data latih). Ada dua cara pakai: untuk pemain yang sudah ada di data, dan untuk pemain baru yang hanya menyebut beberapa game favorit. Pemain tanpa riwayat sama sekali mendapat game terpopuler.</p>
+      <div id="decide"></div>
+      <p class="note">Uji konsistensi: fungsi yang sama dibangun dengan data latih menghasilkan 10 saran yang identik dengan ranking hybrid pada evaluasi, untuk 100% dari 600 pemain sampel. Jadi angka evaluasi mewakili fungsi yang dipakai.</p>
+    </div>
+  </div>
+</section>
+
+<!-- TEMUAN -->
+<section class="band" id="temuan">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>8. Tiga temuan yang mengubah cara membaca hasil</h2>
+    </div>
+    <div class="card">
+      <h3>"Hybrid terbaik adalah tanpa gabungan" ternyata menyesatkan</h3>
+      <p class="small muted">Pada hybrid lama, bobot terbaik justru saat kemiripan game dimatikan. Penyebabnya: saran dari 5 pemain mirip sering terlalu sedikit sehingga banyak slot kosong, dan hybrid mengisinya dengan kemiripan game. Setiap kotak adalah satu slot dari 10 saran.</p>
+      <div id="slots"></div>
+    </div>
+    <div class="call c-peach mt" style="border-color:var(--peach-d)">
+      <h3>Perbaikan terbesar datang dari memperbaiki komponen, bukan rumus penggabungan</h3>
+      <p class="small">Mengganti 5 menjadi 1.000 pemain mirip menaikkan skor urutan hybrid dari 0,12 ke 0,25. Mengubah cara menggabungkan skor (skor penuh, bukan diisi 0) praktis tidak mengubah apa-apa (0,248 ke 0,246). Pelajarannya: sebelum memperumit cara menggabungkan, pastikan tiap komponen sudah cukup baik.</p>
+    </div>
+    <div class="call c-mint mt" style="border-color:var(--mint-d)">
+      <h3>Komponen yang lemah sendirian tetap bisa berguna</h3>
+      <p class="small">Kemiripan ciri game hanya bernilai 0,06 bila dipakai sendiri, dan membuangnya dari hybrid tidak menurunkan akurasi secara nyata. Tetapi tanpa komponen itu keragaman turun dari 35% ke 26% katalog. Nilai sebuah komponen tidak hanya ada di akurasi, jadi akurasi dan keragaman perlu dinilai bersama.</p>
+    </div>
+  </div>
+</section>
+
+<!-- KESIMPULAN -->
+<section class="band" id="lanjut">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>9. Keputusan, batasan, dan langkah berikutnya</h2>
+    </div>
+    <div class="card">
+      <h3>Keputusan yang diambil dan alasannya</h3>
+      <div class="tw"><table>
+        <thead><tr><th>Keputusan</th><th>Alasan</th><th>Bagian</th></tr></thead>
+        <tbody>
+          <tr><td>Hanya catatan "dimainkan" yang dipakai</td><td>45% game yang dibeli tidak pernah dimainkan</td><td>2</td></tr>
+          <tr><td>Jam main diperhalus (logaritma)</td><td>1% catatan teratas memegang 37% total jam main</td><td>2</td></tr>
+          <tr><td>Hanya pemain dengan minimal 3 game dinilai</td><td>Pemain 1-2 game tidak bisa dipecah menjadi latih dan uji</td><td>4, 5</td></tr>
+          <tr><td>Pengaturan dipilih di validasi, laporan di uji</td><td>Mencegah kebocoran; angka akhir jujur</td><td>4, 7</td></tr>
+          <tr><td>Skor urutan (NDCG) sebagai ukuran utama</td><td>Satu-satunya yang menilai urutan; didampingi keragaman</td><td>4</td></tr>
+          <tr><td>Pemain mirip memakai 1.000, bukan 5</td><td>Pada 5 pemain, hanya sekitar 12 game kandidat dan 30% pemain tanpa saran</td><td>5.3</td></tr>
+          <tr><td>SVD tidak dipakai</td><td>Data terlalu jarang; di bawah terpopuler</td><td>5.5</td></tr>
+          <tr><td>Hybrid memakai empat komponen berbobot</td><td>Tiap komponen punya peran: akurasi, keragaman, atau penstabil</td><td>6.3, 6.4</td></tr>
+          <tr><td>Bobot dicari dengan mencoba kombinasi di validasi</td><td>Bobot 0,5 yang dipilih manual tidak berdasar</td><td>6.1, 6.3</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="grid g2 mt">
+      <div class="card">
+        <h3>Batasan</h3>
+        <ul class="clean small">
+          <li>Pengujian hanya untuk pemain dengan minimal 3 game (sekitar 28% pemain). Hasilnya tidak otomatis berlaku untuk pemain dengan 1-2 game, yang justru mayoritas.</li>
+          <li>Data tidak punya waktu, sehingga game yang disembunyikan dipilih acak.</li>
+          <li>Pengukuran offline cenderung menguntungkan game populer.</li>
+          <li>Sekitar 23% catatan belum cocok dengan katalog.</li>
+          <li>Bobot dipilih dari satu pembagian validasi dan puncaknya datar, jadi nilai bobot persisnya bisa bergeser.</li>
+          <li>Akurasi dan keragaman dinilai terpisah; belum ada satu ukuran gabungan.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Bisa dikerjakan berikutnya</h3>
+        <ul class="clean small">
+          <li>Menangani dan mengukur pemain dengan 1-2 game secara khusus (<i>cold start</i>).</li>
+          <li>Memakai catatan "dibeli" sebagai sinyal tambahan yang lemah.</li>
+          <li>Mencocokkan nama game dengan lebih longgar (<i>fuzzy matching</i>) untuk menaikkan cakupan.</li>
+          <li>Memakai kemiripan ciri dengan profil pemain di hybrid (di validasi sudah terbukti +0,008, belum diuji di data uji).</li>
+          <li>Membuat ukuran gabungan akurasi dan keragaman untuk memilih bobot.</li>
+        </ul>
+        <p class="note">Eksperimen tambahan di notebook awal (clustering, KNN dengan banyak ukuran jarak, reduksi dimensi) tidak diulang di versi rapi; ringkasannya: pilihan ciri lebih berpengaruh daripada algoritma, dan tidak ada yang mengalahkan pemain mirip dengan banyak tetangga.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Sumber: hasil menjalankan <em>Recommender_System2.ipynb</em> (seed 42) pada data Kaggle "Steam Store Games" dan "Steam Video Games". Rincian teknis ada di notebook.</div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+
+<script>
+(function () {
+  var fmt = function (n) { return String(n).replace('.', ','); };
+  var fid = function (n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* tooltip */
+  var tip = $('tip');
+  function bindTip(node, title, lines) {
+    var show = function (x, y) {
+      tip.innerHTML = '<b>' + title + '</b>' + lines.map(function (l) { return '<div>' + l + '</div>'; }).join('');
+      tip.style.opacity = 1;
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = Math.max(8, Math.min(x + 14, innerWidth - w - 8)) + 'px';
+      tip.style.top = Math.max(8, Math.min(y + 14, innerHeight - h - 8)) + 'px';
+    };
+    node.addEventListener('mousemove', function (e) { show(e.clientX, e.clientY); });
+    node.addEventListener('mouseleave', function () { tip.style.opacity = 0; });
+    node.addEventListener('focus', function () { var r = node.getBoundingClientRect(); show(r.left + 80, r.top); });
+    node.addEventListener('blur', function () { tip.style.opacity = 0; });
+  }
+
+  /* meter berbatas: lintasan penuh = max, isi = nilai */
+  // rows: {name, note, v, cls, label, ci, tip}; opts: {max, scale:[teks skala]}
+  function meters(host, rows, opts) {
+    var max = opts.max;
+    host.innerHTML = '';
+    if (opts.scale) {
+      var sr = document.createElement('div'); sr.className = 'brow scale';
+      var sc = opts.scale.map(function (t, i) { return '<span style="left:' + (i * 25) + '%">' + t + '</span>'; }).join('');
+      sr.innerHTML = '<div class="nm"></div><div class="sc">' + sc + '</div>';
+      host.appendChild(sr);
+    }
+    rows.forEach(function (r) {
+      var d = document.createElement('div');
+      d.className = 'brow'; d.tabIndex = 0;
+      var w = Math.min(r.v / max * 100, 100);
+      d.setAttribute('aria-label', r.name + ': ' + r.label);
+      d.innerHTML = '<div class="nm">' + r.name + (r.note ? '<small>' + r.note + '</small>' : '') + '</div>' +
+        '<div class="mtr"><div class="mfill ' + r.cls + '" style="width:' + w + '%"></div></div>';
+      var m = d.querySelector('.mtr');
+      var val = document.createElement('span'); val.className = 'mval'; val.textContent = r.label;
+      if (r.ci) {
+        var lo = Math.max(0, (r.v - r.ci) / max * 100), wd = 2 * r.ci / max * 100;
+        var wk = document.createElement('div'); wk.className = 'whisk';
+        wk.style.left = lo + '%'; wk.style.width = wd + '%';
+        m.appendChild(wk);
+        if (w >= 16) { val.className += ' inl'; } else { val.style.left = 'calc(' + (lo + wd) + '% + 8px)'; }
+      } else if (w >= 14) { val.style.right = 'calc(' + (100 - w) + '% + 10px)'; }
+      else { val.style.left = 'calc(' + w + '% + 8px)'; }
+      m.appendChild(val);
+      host.appendChild(d);
+      if (r.tip) bindTip(d, r.tip[0], r.tip[1]);
+    });
+  }
+  var PCT = ['0%', '25%', '50%', '75%', '100%'];
+
+  var SC = ['0', '0,1', '0,2', '0,3', '0,4'];
+  /* baris meter dari daftar [nama, catatan, nilai, ci, kelas]; nilai 0 sampai 1 dipetakan ke lintasan 0 sampai 0,4 */
+  function nd(list, dec) {
+    return list.map(function (r) {
+      var lab = fmt(r[2].toFixed(dec || 3));
+      var o = { name: r[0], note: r[1], v: r[2] * 100, cls: r[4], label: lab,
+        tip: [r[0], ['Skor urutan: ' + lab].concat(r[3] ? ['Rentang ketidakpastian: +/- ' + fmt(r[3].toFixed(3))] : []).concat(r[1] ? [r[1]] : [])] };
+      if (r[3]) o.ci = r[3] * 100;
+      return o;
+    });
+  }
+
+  /* alur: baris dan pemain */
+  meters($('funRows'), [
+    { name: 'Baris mentah', note: 'beli dan main', v: 100, cls: 'c-gray', label: '200.000 (100%)' },
+    { name: 'Catatan "dimainkan"', v: 35.2, cls: 'c-blue', label: '70.489 (35,2%)' },
+    { name: 'Cocok dengan katalog', note: 'siap dipakai model', v: 27.2, cls: 'c-mint', label: '54.401 (27,2%)' }
+  ], { max: 100, scale: PCT });
+  meters($('funUsers'), [
+    { name: 'Pemain di data mentah', v: 100, cls: 'c-gray', label: '12.393 (100%)' },
+    { name: 'Punya catatan dimainkan', v: 91.6, cls: 'c-blue', label: '11.350 (91,6%)' },
+    { name: 'Punya game yang cocok katalog', v: 85.3, cls: 'c-mint', label: '10.569 (85,3%)' },
+    { name: 'Minimal 3 game (pemain uji)', v: 24.3, cls: 'c-lilac', label: '3.012 (24,3%)' }
+  ], { max: 100, scale: PCT });
+
+  /* donat */
+  $('donutArc').setAttribute('stroke-dasharray', (0.453 * 352) + ' 352');
+
+  /* data */
+  meters($('chUsers'), [
+    { name: '1 game atau kurang', v: 57.8, cls: 'c-blue', label: '57,8%' },
+    { name: '2 game atau kurang', v: 69.5, cls: 'c-blue', label: '69,5%' },
+    { name: '3 game atau kurang', v: 75.0, cls: 'c-blue', label: '75,0%' },
+    { name: '5 game atau kurang', v: 81.2, cls: 'c-blue', label: '81,2%' }
+  ], { max: 100, scale: PCT });
+  meters($('chTail'), [
+    { name: '1% game teratas', note: '36 judul', v: 30, cls: 'c-peach', label: '30%' },
+    { name: '5% game teratas', note: '180 judul', v: 56, cls: 'c-peach', label: '56%' },
+    { name: '10% game teratas', note: '360 judul', v: 70, cls: 'c-peach', label: '70%' },
+    { name: '20% game teratas', note: '720 judul', v: 84, cls: 'c-peach', label: '84%' }
+  ], { max: 100, scale: PCT });
+  meters($('chMerge'), [
+    { name: 'Berdasarkan baris catatan', v: 77.2, cls: 'c-mint', label: '77,2%' },
+    { name: 'Berdasarkan jam main', v: 84.2, cls: 'c-mint', label: '84,2%' },
+    { name: 'Berdasarkan judul game', v: 71.4, cls: 'c-mint', label: '71,4%' }
+  ], { max: 100, scale: PCT });
+
+  /* hybrid: komposisi bobot (kartu pendekatan) */
+  var COMP = [
+    { n: 'Terpopuler', cls: 'c-gray', col: '#e2e2e2' },
+    { n: 'Kemiripan game', cls: 'c-lilac', col: '#ddd5f6' },
+    { n: 'Pemain mirip', cls: 'c-blue', col: '#cfe3f8' },
+    { n: 'Game-ke-game', cls: 'c-mint', col: '#cdeedd' }
+  ];
+  var BL = {
+    lama: { w: [0, 50, 50, 0], t: 'Versi awal: 50% kemiripan game + 50% pemain mirip (5 pemain). Hanya dua sumber.' },
+    baru: { w: [20, 20, 20, 40], t: 'Hasil penyetelan: game-ke-game paling besar (40%), tiga lainnya masing-masing 20%.' },
+    pop: { w: [100, 0, 0, 0], t: 'Hanya terpopuler: daftar yang sama untuk semua orang.' },
+    item: { w: [0, 0, 0, 100], t: 'Hanya game-ke-game: akurasi setara terpopuler, tetapi jauh lebih beragam.' }
+  };
+  function setBlend(key) {
+    var b = BL[key], h = '';
+    b.w.forEach(function (p, i) {
+      if (p > 0) h += '<div class="' + COMP[i].cls + '" style="width:' + p + '%;border:0">' + (p >= 18 ? p + '%' : '') + '</div>';
+    });
+    $('blend').innerHTML = h; $('blendTxt').textContent = b.t;
+    Array.prototype.forEach.call(document.querySelectorAll('#blendBtns button'), function (x) { x.style.background = x.getAttribute('data-p') === key ? '#ddd5f6' : '#fff'; });
+  }
+  $('blendLeg').innerHTML = COMP.map(function (c) { return '<i class="' + c.cls + '" style="display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid"></i> ' + c.n; }).join(' &nbsp; ');
+  Array.prototype.forEach.call(document.querySelectorAll('#blendBtns button'), function (b) {
+    b.addEventListener('click', function () { setBlend(b.getAttribute('data-p')); });
+  });
+  setBlend('baru');
+
+  /* pengujian: pembagian pemain */
+  meters($('chSplit'), [
+    { name: 'Pemain di model', v: 100, cls: 'c-gray', label: '10.569' },
+    { name: 'Minimal 3 game (dinilai)', v: 28.5, cls: 'c-blue', label: '3.012 (28%)' },
+    { name: 'Validasi', note: 'memilih pengaturan', v: 14.25, cls: 'c-lilac', label: '1.506' },
+    { name: 'Uji', note: 'laporan akhir', v: 14.25, cls: 'c-mint', label: '1.506' }
+  ], { max: 100, scale: PCT });
+
+  /* contoh hitungan skor urutan */
+  (function () {
+    var L = ['A', 'B', 'C', 'D', 'E'];
+    var demo = [
+      { t: 'Urutan 1', ord: ['A', 'B', 'C', 'D', 'E'], nd: 0.877 },
+      { t: 'Urutan 2', ord: ['B', 'C', 'A', 'D', 'E'], nd: 0.571 },
+      { t: 'Urutan 3', ord: ['B', 'C', 'E', 'A', 'D'], nd: 0.501 },
+      { t: 'Urutan 4', ord: ['B', 'C', 'E', 'X', 'Y'], nd: 0 }
+    ];
+    var h = '<div class="tw"><table><thead><tr><th>Urutan saran</th><th>Posisi 1 sampai 5</th><th class="n">Tebakan benar</th><th class="n">Skor urutan</th></tr></thead><tbody>';
+    demo.forEach(function (d) {
+      var hits = d.ord.filter(function (x) { return x === 'A' || x === 'D'; }).length;
+      var tiles = d.ord.map(function (x) {
+        var ok = x === 'A' || x === 'D';
+        return '<span class="tile ' + (ok ? 'c-mint' : 'c-gray') + '" style="padding:4px 11px;display:inline-block;margin-right:4px">' + x + '</span>';
+      }).join('');
+      h += '<tr><td>' + d.t + '</td><td>' + tiles + '</td><td class="n">' + (hits ? 'ya' : 'tidak') + '</td><td class="n"><b>' + fmt(d.nd.toFixed(3)) + '</b></td></tr>';
+    });
+    $('ndcgDemo').innerHTML = h + '</tbody></table></div>';
+  })();
+
+  /* 5.1 sampai 5.6 (pemain validasi, skor urutan) */
+  meters($('chBase'), nd([
+    ['Terpopuler (jumlah pemain)', '1,1% katalog', 0.199, 0.014, 'c-gray'],
+    ['Terpopuler (total jam)', '1,1% katalog', 0.194, 0.015, 'c-gray'],
+    ['Acak', '99,8% katalog', 0.002, 0.001, 'c-blue']
+  ]), { max: 40, scale: SC });
+
+  meters($('chContent'), nd([
+    ['Terpopuler (acuan)', '1,1% katalog', 0.199, 0.014, 'c-gray'],
+    ['Profil pemain + ciri utuh dan deskripsi', '50,0% katalog', 0.081, 0.010, 'c-mint'],
+    ['Satu game + ciri utuh dan deskripsi', '48,8% katalog', 0.064, 0.010, 'c-lilac'],
+    ['Satu game + kata lepas (versi awal)', '46,4% katalog', 0.061, 0.009, 'c-blue'],
+    ['Satu game + ciri utuh (pembobotan)', '48,7% katalog', 0.060, 0.010, 'c-lilac'],
+    ['Profil pemain + kata lepas', '44,0% katalog', 0.054, 0.009, 'c-lilac'],
+    ['Hanya deskripsi (satu game)', '56,9% katalog', 0.024, 0.006, 'c-lilac']
+  ]), { max: 40, scale: SC });
+
+  meters($('chK'), nd([
+    ['Terpopuler (acuan)', '', 0.199, 0.014, 'c-gray'],
+    ['1 pemain mirip', '', 0.020, 0.005, 'c-blue'],
+    ['2 pemain mirip', '', 0.041, 0.007, 'c-blue'],
+    ['5 pemain mirip', 'bawaan awal', 0.078, 0.010, 'c-blue'],
+    ['10 pemain mirip', '', 0.106, 0.011, 'c-blue'],
+    ['20 pemain mirip', '', 0.142, 0.013, 'c-blue'],
+    ['50 pemain mirip', '', 0.184, 0.014, 'c-blue'],
+    ['100 pemain mirip', '', 0.206, 0.015, 'c-blue'],
+    ['200 pemain mirip', '', 0.232, 0.015, 'c-blue'],
+    ['500 pemain mirip', '', 0.235, 0.015, 'c-blue'],
+    ['1.000 pemain mirip', 'terpilih', 0.242, 0.016, 'c-mint'],
+    ['2.000 pemain mirip', '', 0.228, 0.016, 'c-blue'],
+    ['5.000 pemain mirip', '', 0.241, 0.016, 'c-blue']
+  ]), { max: 40, scale: SC });
+
+  (function () {
+    var K = [
+      ['5', 12, '4,5', '30,3%', '21,5%', '29,3%', '9,7%'],
+      ['20', 49, '7,3', '14,3%', '35,1%', '27,8%', '20,9%'],
+      ['100', 209, '8,6', '8,6%', '45,5%', '19,3%', '38,4%'],
+      ['1.000', 992, '9,7', '1,9%', '54,0%', '8,4%', '62,5%'],
+      ['5.000', 1776, '10,0', '0,0%', '55,0%', '4,3%', '74,2%']
+    ];
+    $('tbK').innerHTML = K.map(function (r) {
+      return '<tr><td>' + r[0] + ' pemain</td><td class="n">' + fid(r[1]) + '</td><td class="n">' + r[2] + '</td><td class="n">' + r[3] + '</td><td class="n">' + r[4] + '</td><td class="n">' + r[5] + '</td><td class="n">' + r[6] + '</td></tr>';
+    }).join('');
+  })();
+
+  meters($('chItem'), nd([
+    ['Terpopuler (acuan)', '1,1% katalog', 0.199, 0.014, 'c-gray'],
+    ['Game-ke-game, jam main (log)', '48,8% katalog', 0.207, 0.014, 'c-mint'],
+    ['Game-ke-game, main atau tidak', '51,4% katalog', 0.207, 0.014, 'c-mint']
+  ]), { max: 40, scale: SC });
+
+  meters($('chSvd'), nd([
+    ['Terpopuler (acuan)', '', 0.199, 0.014, 'c-gray'],
+    ['2 pola', '', 0.162, 0.013, 'c-lilac'],
+    ['5 pola', 'terbaik', 0.168, 0.013, 'c-lilac'],
+    ['10 pola', '', 0.157, 0.013, 'c-lilac'],
+    ['20 pola', '', 0.139, 0.012, 'c-lilac'],
+    ['50 pola', '', 0.110, 0.011, 'c-lilac'],
+    ['100 pola', '', 0.069, 0.009, 'c-lilac']
+  ]), { max: 40, scale: SC });
+
+  meters($('chSum'), nd([
+    ['Pemain mirip, 1.000 pemain', 'keragaman 8,4% katalog', 0.242, 0.016, 'c-blue'],
+    ['Game-ke-game', 'keragaman 51,4% katalog', 0.207, 0.014, 'c-mint'],
+    ['Terpopuler', 'keragaman 1,1% katalog', 0.199, 0.014, 'c-gray'],
+    ['SVD, 5 pola', 'keragaman 2,1% katalog', 0.168, 0.013, 'c-lilac'],
+    ['Pemain mirip, 5 pemain', 'keragaman 29,3% katalog', 0.078, 0.010, 'c-blue'],
+    ['Kemiripan game, satu acuan', 'keragaman 46,4% katalog', 0.061, 0.009, 'c-lilac']
+  ]), { max: 40, scale: SC });
+
+  /* 6.1 bobot kemiripan game pada hybrid lama */
+  meters($('chAlpha'), nd([
+    ['Bobot 0', 'pemain mirip saja', 0.122, 0, 'c-mint'],
+    ['Bobot 0,2', '', 0.104, 0, 'c-blue'],
+    ['Bobot 0,5', 'bawaan awal', 0.089, 0, 'c-blue'],
+    ['Bobot 0,8', '', 0.066, 0, 'c-blue'],
+    ['Bobot 1', 'kemiripan game saja', 0.060, 0, 'c-lilac']
+  ]), { max: 40, scale: SC });
+
+  /* 6.2 kolom langkah hybrid */
+  (function () {
+    var steps = [
+      { n: 'H1', s: 'hybrid lama', k: 'keragaman 47%', v: 0.089, c: ['#cfe3f8', '#4f8ccb'] },
+      { n: 'H2', s: 'bobot disetel', k: 'keragaman 40%', v: 0.122, c: ['#cfe3f8', '#4f8ccb'] },
+      { n: 'H3', s: '1.000 pemain mirip', k: 'keragaman 9%', v: 0.248, c: ['#cdeedd', '#3f9d73'] },
+      { n: 'H4', s: 'skor penuh', k: 'keragaman 10%', v: 0.246, c: ['#cdeedd', '#3f9d73'] },
+      { n: 'H5', s: 'hybrid baru', k: 'keragaman 35%', v: 0.270, c: ['#cdeedd', '#3f9d73'] }
+    ];
+    var W = 720, H = 300, L = 46, R = 170, T = 14, B = 66, max = 0.3;
+    var ys = function (v) { return H - B - v / max * (H - T - B); };
+    var bw = (W - L - R) / steps.length;
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Skor urutan di setiap langkah perbaikan hybrid">';
+    [0, 0.1, 0.2, 0.3].forEach(function (v) { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ys(v) + '" y2="' + ys(v) + '" stroke="#e6e4dd"/><text x="' + (L - 8) + '" y="' + (ys(v) + 4) + '" text-anchor="end" font-size="11" fill="#5b6270">' + fmt(v.toFixed(1)) + '</text>'; });
+    steps.forEach(function (st, i) {
+      var x = L + i * bw + bw * 0.16, w = bw * 0.68;
+      s += '<rect x="' + x + '" y="' + ys(max) + '" width="' + w + '" height="' + (ys(0) - ys(max)) + '" rx="8" fill="#eeece6"/>';
+    });
+    [[0.199, 'Terpopuler', '#8a8a8a', 0], [0.242, 'Pemain mirip 1.000', '#cb5f92', 0]].forEach(function (r) {
+      s += '<line x1="' + L + '" x2="' + (W - R + 6) + '" y1="' + ys(r[0]) + '" y2="' + ys(r[0]) + '" stroke="' + r[2] + '" stroke-dasharray="5 4" stroke-width="2"/><text x="' + (W - R + 10) + '" y="' + (ys(r[0]) + 4) + '" font-size="11" fill="#2b2f3a" font-weight="600">' + r[1] + ' ' + fmt(r[0].toFixed(3)) + '</text>';
+    });
+    steps.forEach(function (st, i) {
+      var x = L + i * bw + bw * 0.16, w = bw * 0.68, y = ys(st.v);
+      s += '<g class="col" tabindex="0" data-i="' + i + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + (ys(0) - y) + '" rx="8" fill="' + st.c[0] + '" stroke="' + st.c[1] + '" stroke-width="2.5"/>' +
+        '<text x="' + (x + w / 2) + '" y="' + (ys(0) - 8) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">' + fmt(st.v.toFixed(3)) + '</text>' +
+        '<text x="' + (x + w / 2) + '" y="' + (H - B + 18) + '" text-anchor="middle" font-size="12" fill="#2b2f3a" font-weight="700">' + st.n + '</text>' +
+        '<text x="' + (x + w / 2) + '" y="' + (H - B + 33) + '" text-anchor="middle" font-size="10" fill="#5b6270">' + st.s + '</text>' +
+        '<text x="' + (x + w / 2) + '" y="' + (H - B + 47) + '" text-anchor="middle" font-size="10" fill="#5b6270">' + st.k + '</text></g>';
+    });
+    s += '</svg>';
+    $('chSteps').innerHTML = s + '<p class="note">Skor urutan pada data validasi (makin tinggi makin baik). Latar abu-abu menunjukkan batas skala (0 sampai 0,3); garis putus-putus adalah pembanding.</p>';
+    Array.prototype.forEach.call(document.querySelectorAll('#chSteps .col'), function (g) {
+      var st = steps[+g.getAttribute('data-i')];
+      bindTip(g, st.n + ': ' + st.s, ['Skor urutan: ' + fmt(st.v.toFixed(3)), st.k + ' katalog']);
+    });
+  })();
+
+  /* 6.3 bobot terpilih */
+  meters($('chW'), [
+    { name: 'Game-ke-game', v: 40, cls: 'c-mint', label: '0,4' },
+    { name: 'Terpopuler', v: 20, cls: 'c-gray', label: '0,2' },
+    { name: 'Kemiripan game', v: 20, cls: 'c-lilac', label: '0,2' },
+    { name: 'Pemain mirip (1.000 pemain)', v: 20, cls: 'c-blue', label: '0,2' }
+  ], { max: 100, scale: ['0', '0,25', '0,5', '0,75', '1,0'] });
+
+  /* 6.4 ablasi */
+  meters($('chAbl'), nd([
+    ['Hybrid penuh (4 komponen)', 'keragaman 34,8%', 0.2696, 0, 'c-mint'],
+    ['Tanpa terpopuler', 'keragaman 30,0%, selisih nyata', 0.2640, 0, 'c-blue'],
+    ['Tanpa kemiripan game', 'keragaman 26,1%, selisih tidak nyata', 0.2666, 0, 'c-blue'],
+    ['Tanpa pemain mirip', 'keragaman 44,4%, selisih nyata', 0.2540, 0, 'c-blue'],
+    ['Tanpa game-ke-game', 'keragaman 9,1%, selisih nyata', 0.2509, 0, 'c-blue'],
+    ['Pemain mirip saja', 'keragaman 8,4%', 0.2416, 0, 'c-gray'],
+    ['Game-ke-game saja', 'keragaman 51,4%', 0.2072, 0, 'c-gray'],
+    ['Terpopuler saja', 'keragaman 1,1%', 0.1992, 0, 'c-gray'],
+    ['Kemiripan game saja', 'keragaman 46,4%', 0.0607, 0, 'c-gray']
+  ]), { max: 40, scale: SC });
+
+  /* 7. hasil akhir pada data uji (10 saran) */
+  var MODELS = [
+    { name: 'Hybrid baru (4 komponen)', note: 'hasil akhir', hit: 58.2, ndcg: 0.285, cov: 33.6, cls: 'c-mint', info: 'Terpopuler, kemiripan game, pemain mirip (1.000), dan game-ke-game, digabung dengan bobot hasil penyetelan.' },
+    { name: 'Pemain mirip (1.000 pemain)', note: 'metode tunggal', hit: 55.0, ndcg: 0.256, cov: 8.9, cls: 'c-blue', info: 'Akurat, tetapi hanya menyarankan sekitar 9% katalog.' },
+    { name: 'Game-ke-game', note: 'metode tunggal', hit: 48.9, ndcg: 0.217, cov: 50.9, cls: 'c-blue', info: 'Akurasi setara terpopuler, tetapi jauh lebih beragam.' },
+    { name: 'Terpopuler untuk semua', note: 'pembanding sederhana', hit: 46.6, ndcg: 0.206, cov: 1.1, cls: 'c-gray', info: 'Menyarankan game yang sama untuk semua orang.' },
+    { name: 'Perangkum pola (SVD, 5 pola)', note: 'tidak dipakai', hit: 40.8, ndcg: 0.166, cov: 2.1, cls: 'c-lilac', info: 'Tidak membantu: data per pemain terlalu sedikit untuk dimodelkan.' },
+    { name: 'Kemiripan game (profil pemain)', note: 'metode tunggal', hit: 21.0, ndcg: 0.087, cov: 49.3, cls: 'c-blue', info: 'Kemiripan ciri versi terbaik; tetap jauh di bawah terpopuler.', noScatter: true },
+    { name: 'Hybrid lama', note: 'versi awal', hit: 21.6, ndcg: 0.087, cov: 47.2, cls: 'c-blue', info: 'Kemiripan game + 5 pemain mirip, bobot 0,5.' },
+    { name: 'Pemain mirip (5 pemain)', note: 'versi awal', hit: 17.6, ndcg: 0.066, cov: 30.9, cls: 'c-blue', info: 'Hanya mengisi sekitar 4 dari 10 slot rata-rata.' },
+    { name: 'Kemiripan game (satu acuan)', note: 'metode tunggal', hit: 16.7, ndcg: 0.064, cov: 46.4, cls: 'c-blue', info: 'Hanya memakai satu game acuan per pemain.' },
+    { name: 'Acak', note: 'lantai terbawah', hit: 1.6, ndcg: 0.003, cov: 99.6, cls: 'c-gray', info: 'Rekomendasi acak: keragaman tinggi, tetapi hampir tidak pernah benar.', noScatter: true }
+  ];
+  var METRICS = {
+    hit: { f: function (m) { return m.hit; }, lab: function (m) { return fmt(m.hit.toFixed(1)) + '%'; }, scale: PCT, ex: '<b>Tebakan benar:</b> dari 100 pemain, berapa yang minimal satu game tersembunyinya muncul di 10 saran teratas. Lintasan penuh berarti 100% pemain.' },
+    ndcg: { f: function (m) { return m.ndcg * 100; }, lab: function (m) { return fmt(m.ndcg.toFixed(3)); }, scale: ['0', '0,25', '0,5', '0,75', '1,0'], ex: '<b>Skor urutan (0 sampai 1):</b> menilai apakah tebakan benar muncul di urutan atas. Lintasan penuh berarti skor sempurna (1,0).' },
+    cov: { f: function (m) { return m.cov; }, lab: function (m) { return fmt(m.cov.toFixed(1)) + '%'; }, scale: PCT, ex: '<b>Keragaman saran:</b> persentase katalog yang pernah disarankan. Rendah berarti saran seragam untuk semua orang. Lebih tinggi tidak selalu lebih akurat (lihat acak), jadi baca bersama dua tab lainnya.' }
+  };
+  function drawMain(key) {
+    var M = METRICS[key];
+    var rows = MODELS.slice().sort(function (a, b) { return M.f(b) - M.f(a); }).map(function (m) {
+      return { name: m.name, note: m.note, v: M.f(m), cls: m.cls, label: M.lab(m),
+        tip: [m.name, [m.info, 'Tebakan benar: ' + fmt(m.hit.toFixed(1)) + '% pemain', 'Skor urutan: ' + fmt(m.ndcg.toFixed(3)), 'Keragaman saran: ' + fmt(m.cov.toFixed(1)) + '% katalog']] };
+    });
+    $('explain').innerHTML = M.ex;
+    meters($('chMain'), rows, { max: 100, scale: M.scale });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (x) { x.setAttribute('aria-selected', 'false'); });
+      b.setAttribute('aria-selected', 'true'); drawMain(b.getAttribute('data-m'));
+    });
+  });
+  drawMain('hit');
+  MODELS.forEach(function (m) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + m.name + ' <small class="muted">(' + m.note + ')</small></td><td class="n">' + fmt(m.hit.toFixed(1)) + '%</td><td class="n">' + fmt(m.ndcg.toFixed(3)) + '</td><td class="n">' + fmt(m.cov.toFixed(1)) + '%</td>';
+    $('tbody').appendChild(tr);
+  });
+
+  /* sebar: akurasi vs keragaman */
+  (function () {
+    var W = 520, H = 360, L = 52, R = 30, T = 16, B = 46;
+    var xs = function (v) { return L + v / 55 * (W - L - R); };
+    var ys = function (v) { return H - B - v / 60 * (H - T - B); };
+    var col = { 'c-gray': ['#e2e2e2', '#8a8a8a'], 'c-blue': ['#cfe3f8', '#4f8ccb'], 'c-mint': ['#cdeedd', '#3f9d73'], 'c-lilac': ['#ddd5f6', '#7b66c9'] };
+    var short = { 'Hybrid baru (4 komponen)': ['Hybrid baru', 'l'], 'Pemain mirip (1.000 pemain)': ['Pemain mirip (1.000)', 'r'], 'Game-ke-game': ['Game-ke-game', 'l'],
+      'Terpopuler untuk semua': ['Terpopuler', 'r'], 'Perangkum pola (SVD, 5 pola)': ['SVD', 'r'], 'Hybrid lama': ['Hybrid lama', 'l'],
+      'Pemain mirip (5 pemain)': ['Pemain mirip (5)', 'b'], 'Kemiripan game (satu acuan)': ['Kemiripan game', 'l'] };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Diagram sebar akurasi dan keragaman saran">';
+    s += '<rect x="' + xs(27) + '" y="' + ys(60) + '" width="' + (xs(55) - xs(27)) + '" height="' + (ys(33) - ys(60)) + '" rx="8" fill="#e8f6ee" opacity=".7"/>';
+    s += '<text x="' + (xs(55) - 6) + '" y="' + (ys(60) + 16) + '" text-anchor="end" font-size="11" fill="#3f9d73" font-weight="700">akurat dan beragam</text>';
+    [0, 20, 40, 60].forEach(function (v) { s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ys(v) + '" y2="' + ys(v) + '" stroke="#e6e4dd"/><text x="' + (L - 8) + '" y="' + (ys(v) + 4) + '" text-anchor="end" font-size="11" fill="#5b6270">' + v + '%</text>'; });
+    [0, 10, 20, 30, 40, 50].forEach(function (v) { s += '<text x="' + xs(v) + '" y="' + (H - B + 18) + '" text-anchor="middle" font-size="11" fill="#5b6270">' + v + '%</text>'; });
+    s += '<text x="' + ((L + W - R) / 2) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="12" fill="#5b6270">Keragaman saran (persen katalog yang pernah disarankan)</text>';
+    s += '<text transform="translate(14 ' + ((T + H - B) / 2) + ') rotate(-90)" text-anchor="middle" font-size="12" fill="#5b6270">Tebakan benar (persen pemain)</text>';
+    MODELS.filter(function (m) { return !m.noScatter; }).forEach(function (m) {
+      var c = col[m.cls], sh = short[m.name], x = xs(m.cov), y = ys(m.hit);
+      var tx = sh[1] === 'r' ? x + 14 : sh[1] === 'b' ? x : x - 14, ty = sh[1] === 'b' ? y + 26 : y + 4;
+      s += '<g class="pt" tabindex="0" data-n="' + m.name + '"><circle cx="' + x + '" cy="' + y + '" r="9" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="2.5"/>' +
+        '<text x="' + tx + '" y="' + ty + '" text-anchor="' + (sh[1] === 'r' ? 'start' : sh[1] === 'b' ? 'middle' : 'end') + '" font-size="13" fill="#2b2f3a" font-weight="600">' + sh[0] + '</text></g>';
+    });
+    s += '</svg>';
+    $('scatter').innerHTML = s;
+    Array.prototype.forEach.call(document.querySelectorAll('#scatter .pt'), function (g) {
+      var m = MODELS.filter(function (x) { return x.name === g.getAttribute('data-n'); })[0];
+      bindTip(g, m.name, [m.info, 'Tebakan benar: ' + fmt(m.hit.toFixed(1)) + '%', 'Keragaman saran: ' + fmt(m.cov.toFixed(1)) + '%']);
+    });
+  })();
+
+  /* selisih berpasangan hybrid baru - pembanding (skor urutan) */
+  meters($('chDiff'), [
+    ['vs terpopuler', 0.079, 0.0125], ['vs pemain mirip (1.000)', 0.029, 0.009], ['vs game-ke-game', 0.068, 0.012],
+    ['vs hybrid lama', 0.198, 0.0165], ['vs kemiripan game (satu acuan)', 0.221, 0.0165]
+  ].map(function (r) {
+    var lab = '+' + fmt(r[1].toFixed(3));
+    return { name: r[0], v: r[1] * 100, ci: r[2] * 100, cls: 'c-mint', label: lab, tip: ['Hybrid baru ' + r[0], ['Selisih skor urutan: ' + lab, 'Rentang ketidakpastian: +/- ' + fmt(r[2].toFixed(3)), 'Nyata: rentang tidak melewati 0']] };
+  }), { max: 24, scale: ['0', '0,06', '0,12', '0,18', '0,24'] });
+
+  /* diagram keputusan */
+  $('decide').innerHTML =
+    '<svg viewBox="0 0 640 190" width="100%" role="img" aria-label="Diagram keputusan: pemain punya riwayat atau tidak">' +
+    '<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b6270"/></marker></defs>' +
+    '<rect x="8" y="65" width="130" height="60" rx="10" fill="#cfe3f8" stroke="#4f8ccb" stroke-width="2.5"/><text x="73" y="92" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">Pemain minta</text><text x="73" y="110" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">saran</text>' +
+    '<line x1="138" y1="95" x2="198" y2="95" stroke="#5b6270" stroke-width="2" marker-end="url(#ah)"/>' +
+    '<polygon points="270,40 342,95 270,150 198,95" fill="#fbeab0" stroke="#c49a17" stroke-width="2.5"/><text x="270" y="91" text-anchor="middle" font-size="12" font-weight="700" fill="#2b2f3a">Punya riwayat</text><text x="270" y="107" text-anchor="middle" font-size="12" font-weight="700" fill="#2b2f3a">atau game favorit?</text>' +
+    '<line x1="342" y1="95" x2="418" y2="45" stroke="#5b6270" stroke-width="2" marker-end="url(#ah)"/><text x="372" y="60" font-size="12" font-weight="700" fill="#3f9d73">Ya</text>' +
+    '<line x1="342" y1="95" x2="418" y2="145" stroke="#5b6270" stroke-width="2" marker-end="url(#ah)"/><text x="350" y="146" font-size="12" font-weight="700" fill="#cb5f92">Tidak</text>' +
+    '<rect x="420" y="14" width="212" height="62" rx="10" fill="#cdeedd" stroke="#3f9d73" stroke-width="2.5"/><text x="526" y="41" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">Saran personal (hybrid baru)</text><text x="526" y="60" text-anchor="middle" font-size="11" fill="#5b6270">termasuk pemain dengan 1 game</text>' +
+    '<rect x="420" y="114" width="212" height="62" rx="10" fill="#f8d3e1" stroke="#cb5f92" stroke-width="2.5"/><text x="526" y="141" text-anchor="middle" font-size="13" font-weight="700" fill="#2b2f3a">Game terpopuler</text><text x="526" y="160" text-anchor="middle" font-size="11" fill="#5b6270">cadangan bila tidak ada dasar</text>' +
+    '</svg>';
+
+  /* 8. slot terisi */
+  (function () {
+    var rows = [
+      { n: 'Pemain mirip, 5 pemain', v: 4.5, t: '<b>30% pemain tidak mendapat saran sama sekali.</b> Rata-rata hanya 4,5 dari 10 slot terisi.' },
+      { n: 'Pemain mirip, 20 pemain', v: 7.3, t: 'Lebih baik, tetapi rata-rata hanya 7,3 dari 10 slot terisi.' },
+      { n: 'Pemain mirip, 1.000 pemain', v: 9.7, t: 'Hampir semua slot terisi; hanya 2% pemain tanpa saran.' },
+      { n: 'Hybrid lama (5 pemain mirip)', v: 10, t: 'Semua slot terisi, karena kekurangan pemain mirip ditutup oleh kemiripan game.' }
+    ];
+    var h = '';
+    rows.forEach(function (r) {
+      var sl = '';
+      for (var i = 0; i < 10; i++) {
+        var f = r.v - i;
+        sl += f >= 1 ? '<div class="slot on"></div>' : f > 0 ? '<div class="slot part" style="--p:' + Math.round(f * 100) + '%"></div>' : '<div class="slot"></div>';
+      }
+      h += '<div class="srow"><div><b class="small">' + r.n + '</b></div><div class="slots" aria-label="' + fmt(r.v) + ' dari 10 slot terisi">' + sl + '</div><div class="small muted">' + r.t + '</div></div>';
+    });
+    $('slots').innerHTML = h + '<p class="note">Karena itu hybrid lama dengan bobot kemiripan game 0 terlihat jauh lebih baik dari pemain mirip (5 pemain): yang terukur adalah efek pengisian slot kosong, bukan bukti kemiripan game tidak berguna.</p>';
+  })();
+
+  /* ===== contoh alur (animasi) ===== */
+  var WALK = {"nPlayed":21,"nUsers":10569,"top5":[["The Elder Scrolls V: Skyrim",273.0,5.613],["Fallout 4",87.0,4.477],["SPORE",14.9,2.766],["Fallout: New Vegas",12.1,2.573],["Left 4 Dead 2",8.9,2.293]],"seed":"The Elder Scrolls V: Skyrim","neigh":[{"rank":1,"sim":0.712,"nGames":15,"shared":5,"newg":10},{"rank":2,"sim":0.642,"nGames":10,"shared":4,"newg":6},{"rank":3,"sim":0.628,"nGames":4,"shared":2,"newg":2},{"rank":4,"sim":0.622,"nGames":4,"shared":3,"newg":1},{"rank":5,"sim":0.617,"nGames":2,"shared":2,"newg":0}],"simAt":{"1":0.712,"5":0.617,"20":0.576,"100":0.506,"500":0.235,"1000":0.139},"topCF":[["Counter-Strike: Global Offensive",262.013],["Sid Meier's Civilization® V",190.391],["Borderlands 2",190.056],["Terraria",145.998],["Portal 2",136.42]],"rawTop":{"pop":[["Counter-Strike: Global Offensive",1377.0],["Unturned",1069.0],["Counter-Strike: Source",715.0]],"content":[["FINAL FANTASY IV",0.924],["FINAL FANTASY® XIII-2",0.924],["The Witcher 2: Assassins of Kings Enhanced Edition",0.923]],"cf":[["Counter-Strike: Global Offensive",262.013],["Sid Meier's Civilization® V",190.391],["Borderlands 2",190.056]],"item":[["Borderlands 2",3.942],["Portal 2",3.718],["Terraria",3.406]]},"cands":[{"name":"Counter-Strike: Global Offensive","raw":[1377.0,0.576,262.013,2.904],"nrm":[1.0,0.623,1.0,0.737],"final":0.819,"rank":1},{"name":"Portal 2","raw":[453.0,0.622,136.42,3.718],"nrm":[0.329,0.673,0.521,0.943],"final":0.682,"rank":3},{"name":"FINAL FANTASY IV","raw":[1.0,0.924,0.0,0.003],"nrm":[0.001,1.0,0.0,0.001],"final":0.2,"rank":589},{"name":"Counter-Strike","raw":[568.0,0.095,31.273,0.768],"nrm":[0.412,0.103,0.119,0.195],"final":0.205,"rank":542}],"topComb":[{"name":"Counter-Strike: Global Offensive","raw":[1377.0,0.576,262.013,2.904],"nrm":[1.0,0.623,1.0,0.737],"final":0.819},{"name":"Borderlands 2","raw":[386.0,0.739,190.056,3.942],"nrm":[0.28,0.799,0.725,1.0],"final":0.761},{"name":"Portal 2","raw":[453.0,0.622,136.42,3.718],"nrm":[0.329,0.673,0.521,0.943],"final":0.682},{"name":"Terraria","raw":[460.0,0.585,145.998,3.406],"nrm":[0.334,0.633,0.557,0.864],"final":0.65},{"name":"Sid Meier's Civilization® V","raw":[554.0,0.551,190.391,2.816],"nrm":[0.402,0.597,0.727,0.714],"final":0.631},{"name":"The Witcher 2: Assassins of Kings Enhanced Edition","raw":[170.0,0.923,62.382,3.043],"nrm":[0.123,0.999,0.238,0.772],"final":0.581}],"maxRaw":{"pop":1377.0,"content":0.924,"cf":262.013,"item":3.942},"pool":[{"n":"Counter-Strike: Global Offensive","c":[1.0,0.623,1.0,0.737]},{"n":"Borderlands 2","c":[0.28,0.799,0.725,1.0]},{"n":"Portal 2","c":[0.329,0.673,0.521,0.943]},{"n":"Terraria","c":[0.334,0.633,0.557,0.864]},{"n":"Sid Meier's Civilization® V","c":[0.402,0.597,0.727,0.714]},{"n":"The Witcher 2: Assassins of Kings Enhanced Edition","c":[0.123,0.999,0.238,0.772]},{"n":"Saints Row: The Third","c":[0.143,0.834,0.298,0.769]},{"n":"Unturned","c":[0.776,0.589,0.271,0.57]},{"n":"Magicka","c":[0.14,0.664,0.227,0.853]},{"n":"Half-Life 2","c":[0.259,0.722,0.282,0.733]},{"n":"Counter-Strike: Source","c":[0.519,0.399,0.378,0.522]},{"n":"Counter-Strike","c":[0.412,0.103,0.119,0.195]},{"n":"Warframe","c":[0.308,0.362,0.32,0.638]},{"n":"Portal","c":[0.303,0.37,0.239,0.75]},{"n":"PAYDAY 2","c":[0.283,0.511,0.393,0.748]},{"n":"FINAL FANTASY® XIII-2","c":[0.007,1.0,0.011,0.162]},{"n":"FINAL FANTASY IV","c":[0.001,1.0,0.0,0.001]},{"n":"Risen 3 - Titan Lords","c":[0.003,0.979,0.006,0.161]},{"n":"Fable Anniversary","c":[0.012,0.966,0.015,0.194]},{"n":"FINAL FANTASY® XIII","c":[0.016,0.962,0.034,0.221]},{"n":"The Legend of Heroes: Trails in the Sky","c":[0.007,0.962,0.017,0.175]},{"n":"The Witcher® 3: Wild Hunt","c":[0.056,0.961,0.192,0.535]},{"n":"Kingdoms of Amalur: Reckoning","c":[0.033,0.951,0.082,0.483]},{"n":"Starpoint Gemini 2","c":[0.009,0.942,0.013,0.31]},{"n":"Grand Theft Auto V","c":[0.195,0.519,0.372,0.533]},{"n":"Far Cry 3","c":[0.131,0.346,0.315,0.737]},{"n":"Dishonored","c":[0.105,0.605,0.285,0.829]},{"n":"Bastion","c":[0.078,0.805,0.124,0.749]},{"n":"FTL: Faster Than Light","c":[0.092,0.403,0.182,0.748]}],"topPop":[["Dota 2",4841,true],["Team Fortress 2",2323,true],["Counter-Strike: Global Offensive",1377,false],["Unturned",1069,false],["Left 4 Dead 2",801,true],["Counter-Strike: Source",715,false],["The Elder Scrolls V: Skyrim",677,true],["Garry's Mod",666,true]]};
+  var WNAMES = ['Terpopuler', 'Kemiripan game', 'Pemain mirip', 'Game-ke-game'];
+  var WCLS = ['c-gray', 'c-lilac', 'c-blue', 'c-mint'];
+  var WW = [0.2, 0.2, 0.2, 0.4];
+    (function () {
+    var reduce = (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) || /[?&]fast=1/.test(location.search);
+    if (reduce) document.documentElement.className += ' fast';
+    var stage = $('wStage'), cap = $('wCap'), ttl = $('wTitle'), dsc = $('wDesc'), prog = $('wProg');
+    var token = 0, timers = [], cur = -1, playing = false, adv = null, seen = {};
+    var f3 = function (x) { return fmt(Number(x).toFixed(3)); };
+    var f2 = function (x) { return fmt(Number(x).toFixed(2)); };
+    function later(fn, ms) { var t = token; timers.push(setTimeout(function () { if (t === token) fn(); }, reduce ? 0 : ms)); }
+    function clearAll() { token++; timers.forEach(clearTimeout); timers = []; if (adv) { clearTimeout(adv); adv = null; } }
+    function count(el, from, to, ms, f) {
+      if (reduce) { el.textContent = f(to); return; }
+      var t0 = null, t = token;
+      function tick(ts) { if (t !== token) return; if (t0 === null) t0 = ts; var p = Math.min((ts - t0) / ms, 1), e = 1 - Math.pow(1 - p, 3); el.textContent = f(from + (to - from) * e); if (p < 1) requestAnimationFrame(tick); }
+      requestAnimationFrame(tick);
+    }
+    function row(parent, name, sub, cls) {
+      var d = document.createElement('div'); d.className = 'wrow fadein';
+      d.innerHTML = '<div class="nm">' + name + (sub ? '<small>' + sub + '</small>' : '') + '</div><div class="mtr"><div class="mfill ' + cls + '" style="width:0"></div></div><div class="wv"></div>';
+      parent.appendChild(d);
+      return { el: d, fill: d.querySelector('.mfill'), val: d.querySelector('.wv'), nm: d.querySelector('.nm') };
+    }
+    var setW = function (r, pct) { r.fill.style.width = Math.max(0, Math.min(100, pct)) + '%'; };
+    function head(text) { var h = document.createElement('div'); h.className = 'whead fadein'; h.textContent = text; stage.appendChild(h); return h; }
+    function caption(html) { cap.style.opacity = 0; later(function () { cap.innerHTML = html; cap.style.opacity = 1; }, 350); }
+
+    var f1 = function (x) { return fmt(Number(x).toFixed(1)); };
+    var rawFmt = function (k, v) { return k === 'pop' ? fid(Math.round(v)) + ' pemain' : k === 'content' ? f3(v) : k === 'cf' ? f1(v) : f2(v); };
+
+    /* ---- langkah ---- */
+    var STEPS = [
+      { chip: 'Riwayat', title: '1. Mulai dari riwayat main', dur: 7000,
+        desc: 'Pemain ini memainkan ' + WALK.nPlayed + ' game. Lima yang paling lama dimainkan ditampilkan di bawah. Jam main sangat timpang, jadi diperhalus dengan logaritma agar satu game tidak mendominasi.',
+        run: function () {
+          var h = head('Jam main'); var rs = WALK.top5.map(function (g) { var r = row(stage, g[0], null, 'c-blue'); r.val.textContent = fmt(g[1]) + ' jam'; return r; });
+          later(function () { rs.forEach(function (r, i) { setW(r, WALK.top5[i][1] / 273 * 100); }); }, 80);
+          var note = document.createElement('p'); note.className = 'note'; note.textContent = '+ ' + (WALK.nPlayed - 5) + ' game lain dengan jam main lebih sedikit.'; stage.appendChild(note);
+          caption('Skyrim dimainkan 273 jam, jauh melampaui game lain.');
+          later(function () {
+            h.textContent = 'Bobot setelah diperhalus (logaritma)';
+            rs.forEach(function (r, i) { var g = WALK.top5[i]; setW(r, g[2] / WALK.top5[0][2] * 100); count(r.val, g[1], g[2], 1300, f2); });
+            caption('Skyrim 273 jam menjadi <b>5,61</b>; Left 4 Dead 2 dari 8,9 jam menjadi <b>2,29</b>. Selisih <b>31 kali</b> mengecil menjadi <b>2,4 kali</b>.');
+          }, 3000);
+        } },
+      { chip: 'Empat skor', title: '2. Empat sumber menilai semua game', dur: 12500,
+        desc: 'Setiap game yang belum dimainkan dinilai oleh empat sumber sekaligus. Masing-masing punya favorit sendiri. Tiga game teratas tiap sumber ditampilkan; batang diskalakan terhadap game tertingginya.',
+        run: function () {
+          var defs = [['pop', 0, 'jumlah pemain'], ['content', 1, 'ciri mirip dengan ' + WALK.seed], ['cf', 2, 'skor dari 1.000 pemain mirip'], ['item', 3, 'dimainkan orang yang sama']];
+          defs.forEach(function (d, i) {
+            later(function () {
+              head(WNAMES[d[1]] + ' (' + d[2] + ')');
+              WALK.rawTop[d[0]].forEach(function (g, j) {
+                var r = row(stage, g[0], null, WCLS[d[1]]); r.el.style.animationDelay = (j * 0.1) + 's'; r.val.textContent = rawFmt(d[0], g[1]);
+                later(function () { setW(r, g[1] / WALK.maxRaw[d[0]] * 100); }, 120 + j * 130);
+              });
+            }, i * 2500);
+          });
+          caption('Empat sumber, empat sudut pandang. Perhatikan favoritnya berbeda-beda.');
+          later(function () { caption('Terpopuler dan pemain mirip memilih <b>' + WALK.rawTop.pop[0][0] + '</b>, kemiripan ciri memilih <b>' + WALK.rawTop.content[0][0] + '</b> (cirinya mirip ' + WALK.seed + '), dan game-ke-game memilih <b>' + WALK.rawTop.item[0][0] + '</b>.'); }, 9800);
+        } },
+      { chip: 'Pemain mirip', title: '3. Mencari pemain dengan selera mirip', dur: 12000,
+        desc: 'Riwayat pemain dibandingkan dengan ' + fid(WALK.nUsers) + ' pemain lain. Diambil 1.000 yang paling mirip, lalu dilihat game apa yang mereka mainkan dan belum dimainkan pemain ini.',
+        run: function () {
+          var st = document.createElement('div'); st.className = 'wstat'; st.innerHTML = 'Pemain dibandingkan: <span id="wc">0</span> dari ' + fid(WALK.nUsers); stage.appendChild(st);
+          count($('wc'), 0, WALK.nUsers, 1800, function (v) { return fid(Math.round(v)); });
+          later(function () {
+            head('Lima pemain paling mirip (kemiripan 0 sampai 1)');
+            WALK.neigh.forEach(function (n, i) {
+              var r = row(stage, 'Pemain mirip #' + n.rank, n.nGames + ' game, ' + n.shared + ' sama dengan pemain ini, ' + n.newg + ' baru', n.newg === 0 ? 'c-gray' : 'c-blue'); r.el.style.animationDelay = (i * 0.1) + 's';
+              later(function () { setW(r, n.sim * 100); count(r.val, 0, n.sim, 900, f3); }, 120 + i * 130);
+            });
+            [['20', 'pemain mirip ke-20'], ['100', 'pemain mirip ke-100'], ['1000', 'pemain mirip ke-1.000']].forEach(function (x, i) {
+              var r = row(stage, x[1], null, 'c-blue'); r.el.style.animationDelay = ((5 + i) * 0.1) + 's';
+              later(function () { setW(r, WALK.simAt[x[0]] * 100); count(r.val, 0, WALK.simAt[x[0]], 900, f3); }, 120 + (5 + i) * 130);
+            });
+            caption('Pemain mirip #5 hanya punya 2 game dan keduanya sudah dimainkan: <b>mirip, tetapi tidak membawa game baru</b>. Karena itu perlu banyak pemain mirip.');
+          }, 2000);
+          later(function () {
+            head('Skor game dari 1.000 pemain mirip (kemiripan × bobot jam, dijumlahkan)');
+            var mx = WALK.topCF[0][1];
+            WALK.topCF.forEach(function (x, i) {
+              var r = row(stage, x[0], null, 'c-blue'); r.el.style.animationDelay = (i * 0.1) + 's';
+              later(function () { setW(r, x[1] / (mx * 1.05) * 100); count(r.val, 0, x[1], 900, f1); }, 120 + i * 130);
+            });
+            caption('<b>' + WALK.topCF[0][0] + '</b> mendapat skor tertinggi (<b>' + f1(WALK.topCF[0][1]) + '</b>) dari sisi pemain mirip.');
+          }, 7800);
+        } },
+      { chip: 'Saring', title: '4. Membuang game yang sudah dimainkan', dur: 7500,
+        desc: 'Game yang sudah pernah dimainkan tidak boleh disarankan lagi. Contoh pada daftar terpopuler: dari 8 game teratas, sebagian sudah dimainkan pemain ini dan langsung gugur.',
+        run: function () {
+          var left = WALK.topPop.filter(function (x) { return !x[2]; }).length;
+          var st = document.createElement('div'); st.className = 'wstat'; st.innerHTML = 'Kandidat tersisa: <span id="wk">' + WALK.topPop.length + '</span>'; stage.appendChild(st);
+          head('8 game terpopuler (jumlah pemain)');
+          var rs = WALK.topPop.map(function (x, i) {
+            var r = row(stage, x[0], null, x[2] ? 'c-gray' : 'c-mint'); r.el.className += ' wl'; r.el.style.animationDelay = (i * 0.08) + 's';
+            r.val.innerHTML = x[2] ? '<span class="wtag">sudah dimainkan</span>' : fid(x[1]);
+            later(function () { setW(r, x[1] / WALK.topPop[0][1] * 100); }, 100 + i * 80); return r;
+          });
+          caption('Dota 2, Team Fortress 2, Left 4 Dead 2, Skyrim, dan Garry\'s Mod sudah dimainkan pemain ini.');
+          later(function () { rs.forEach(function (r, i) { if (WALK.topPop[i][2]) r.el.className += ' out'; }); }, 1900);
+          later(function () { rs.forEach(function (r, i) { if (WALK.topPop[i][2]) r.el.className += ' gone'; }); $('wk').textContent = left; caption('Lima game dibuang. Tersisa ' + left + ' kandidat yang boleh disarankan.'); }, 3200);
+        } },
+      { chip: 'Skala', title: '5. Menyamakan skala empat skor', dur: 11000,
+        desc: 'Angka asli keempat sumber berbeda ukurannya (ribuan pemain, kemiripan di bawah 1, skor ratusan), jadi belum bisa dijumlahkan. Masing-masing dibagi nilai tertingginya untuk pemain ini, sehingga sama-sama berkisar 0 sampai 1.',
+        run: function () {
+          var keys = ['pop', 'content', 'cf', 'item'];
+          var h = head('Angka asli');
+          var all = [];
+          WALK.cands.forEach(function (c) {
+            var g = document.createElement('div'); g.className = 'wgroup fadein'; stage.appendChild(g);
+            var t = document.createElement('div'); t.className = 'gn'; t.textContent = c.name; g.appendChild(t);
+            keys.forEach(function (k, i) {
+              var r = row(g, WNAMES[i], null, WCLS[i]); r.val.textContent = rawFmt(k, c.raw[i]); all.push([r, c, i]);
+            });
+          });
+          caption('Pada angka asli, 1.377 pemain dan 0,576 kemiripan tidak bisa langsung dijumlahkan.');
+          later(function () {
+            h.textContent = 'Setelah disamakan (dibagi nilai tertinggi tiap sumber)';
+            all.forEach(function (x) { setW(x[0], x[1].nrm[x[2]] * 100); count(x[0].val, 0, x[1].nrm[x[2]], 1200, f3); });
+            var f = WALK.cands[2];
+            caption('Kini keempatnya sebanding. <b>' + f.name + '</b> sangat mirip secara ciri (<b>' + f3(f.nrm[1]) + '</b>), tetapi hampir tidak dimainkan siapa pun (terpopuler <b>' + f3(f.nrm[0]) + '</b>, pemain mirip <b>' + f3(f.nrm[2]) + '</b>).');
+          }, 4200);
+        } },
+      { chip: 'Gabung', title: '6. Menggabungkan dengan bobot 0,2 / 0,2 / 0,2 / 0,4', dur: 12000,
+        desc: 'Skor akhir = 0,2 × terpopuler + 0,2 × kemiripan game + 0,2 × pemain mirip + 0,4 × game-ke-game. Bobot ini yang terbaik di data validasi. Tiap batang menunjukkan kontribusi keempat bagian.',
+        run: function () {
+          var lg = document.createElement('div'); lg.className = 'legend fadein';
+          lg.innerHTML = WNAMES.map(function (n, i) { return '<span><i class="' + WCLS[i] + '"></i>' + n + ' (' + fmt(WW[i].toFixed(1)) + ')</span>'; }).join('');
+          stage.appendChild(lg);
+          var list = WALK.topComb.map(function (c, i) { return { c: c, rank: i + 1 }; });
+          var ff = WALK.cands[2]; list.push({ c: ff, rank: ff.rank, far: true });
+          var all = [];
+          list.forEach(function (x, i) {
+            if (x.far) { var sp = document.createElement('div'); sp.className = 'note fadein'; sp.style.margin = '8px 0 2px'; sp.textContent = '...'; stage.appendChild(sp); }
+            var g = document.createElement('div'); g.className = 'wgroup fadein'; g.style.animationDelay = (i * 0.1) + 's'; stage.appendChild(g);
+            var r = row(g, x.c.name, null, 'c-gray'); r.fill.style.display = 'none'; r.val.textContent = f3(0);
+            var parts = [], off = 0;
+            WW.forEach(function (w, k) {
+              var pw = w * x.c.nrm[k] * 100;
+              var el = document.createElement('div'); el.className = 'mfill ' + WCLS[k]; el.style.cssText = 'width:0;left:' + off + '%;border-width:0 1px';
+              r.fill.parentNode.appendChild(el); parts.push({ el: el, w: pw }); off += pw;
+            });
+            var fm = document.createElement('div'); fm.className = 'wform';
+            fm.textContent = WW.map(function (w, k) { return fmt(w.toFixed(1)) + ' × ' + f3(x.c.nrm[k]); }).join(' + ') + ' = ' + f3(x.c.final) + '   (peringkat ' + fid(x.rank) + ')';
+            g.appendChild(fm); all.push({ r: r, parts: parts, x: x, fm: fm });
+          });
+          later(function () { all.forEach(function (a) { a.parts.forEach(function (p) { p.el.style.width = p.w + '%'; }); count(a.r.val, 0, a.x.c.final, 1200, f3); }); }, 300);
+          later(function () { all.forEach(function (a) { a.fm.className += ' show'; }); }, 2000);
+          caption('<b>' + WALK.topComb[0].name + '</b> menang (<b>' + f3(WALK.topComb[0].final) + '</b>) karena kuat di semua sumber.');
+          later(function () { caption('<b>' + ff.name + '</b>: ciri sangat mirip, tetapi hampir tidak dimainkan siapa pun, sehingga skor akhirnya hanya <b>' + f3(ff.final) + '</b> (peringkat ' + fid(ff.rank) + ' dari 2.570).'); }, 5200);
+        } },
+      { chip: 'Hasil', title: '7. Hasil: 10 saran teratas', dur: 15000,
+        desc: 'Urutan akhir dengan bobot hasil penyetelan. Klik tombol untuk melihat apa yang terjadi bila hanya satu sumber yang dipakai: daftarnya berubah, dan itu menunjukkan peran tiap sumber.',
+        run: function () {
+          var PRE = { baru: [0.2, 0.2, 0.2, 0.4], pop: [1, 0, 0, 0], content: [0, 1, 0, 0], cf: [0, 0, 1, 0], item: [0, 0, 0, 1] };
+          var LAB = { baru: 'Hybrid baru', pop: 'Hanya terpopuler', content: 'Hanya kemiripan game', cf: 'Hanya pemain mirip', item: 'Hanya game-ke-game' };
+          var wrap = document.createElement('div'); wrap.className = 'wslide fadein';
+          wrap.innerHTML = Object.keys(PRE).map(function (k) { return '<button type="button" data-p="' + k + '">' + LAB[k] + '</button>'; }).join('');
+          stage.appendChild(wrap);
+          var lg = document.createElement('div'); lg.className = 'legend'; lg.innerHTML = WNAMES.map(function (n, i) { return '<span><i class="' + WCLS[i] + '"></i>' + n + '</span>'; }).join(''); stage.appendChild(lg);
+          var box = document.createElement('div'); box.className = 'rk'; box.style.height = (10 * 46) + 'px'; stage.appendChild(box);
+          var els = {}, prev = null, H = 46, bg = ['var(--gray)', 'var(--lilac)', 'var(--blue)', 'var(--mint)'];
+          function ensure(name) {
+            if (els[name]) return els[name];
+            var d = document.createElement('div'); d.className = 'rkrow'; d.style.opacity = 0; d.style.transform = 'translateY(' + (10 * H) + 'px)';
+            d.innerHTML = '<span class="no"></span><span class="nm"></span><div class="rkmtr">' + bg.map(function (b) { return '<i style="left:0;width:0;background:' + b + '"></i>'; }).join('') + '</div><span class="wv">0</span><span class="chg"></span>';
+            d.querySelector('.nm').textContent = name; d.title = name; box.appendChild(d);
+            return (els[name] = { el: d, no: d.querySelector('.no'), segs: d.querySelectorAll('.rkmtr i'), v: d.querySelector('.wv'), chg: d.querySelector('.chg'), val: 0 });
+          }
+          function render(key) {
+            var w = PRE[key];
+            var list = WALK.pool.map(function (p) { return { n: p.n, c: p.c, s: p.c.reduce(function (a, v, k) { return a + w[k] * v; }, 0) }; })
+              .sort(function (a, b) { return b.s - a.s; }).slice(0, 10);
+            var names = list.map(function (e) { return e.n; });
+            Array.prototype.forEach.call(wrap.querySelectorAll('button'), function (b) { b.style.background = b.getAttribute('data-p') === key ? 'var(--lilac)' : '#fff'; });
+            Object.keys(els).forEach(function (n) { if (names.indexOf(n) < 0) { els[n].el.style.opacity = 0; els[n].el.style.transform = 'translateY(' + (10 * H) + 'px)'; } });
+            list.forEach(function (e, i) {
+              var o = ensure(e.n), off = 0;
+              o.el.style.opacity = 1; o.el.style.transform = 'translateY(' + (i * H) + 'px)'; o.no.textContent = i + 1;
+              w.forEach(function (wk, k) { var pw = wk * e.c[k] * 100; o.segs[k].style.left = off + '%'; o.segs[k].style.width = pw + '%'; off += pw; });
+              count(o.v, o.val, e.s, 700, f3); o.val = e.s;
+              if (prev) { var pi = prev.indexOf(e.n); o.chg.className = 'chg'; o.chg.textContent = pi < 0 ? 'baru' : pi > i ? 'naik ' + (pi - i) : pi < i ? 'turun ' + (i - pi) : ''; o.chg.className += pi < 0 ? ' new' : pi > i ? ' up' : ' down'; } else { o.chg.textContent = ''; }
+            });
+            prev = names;
+          }
+          later(function () { render('baru'); }, 100);
+          Array.prototype.forEach.call(wrap.querySelectorAll('button'), function (b) { b.addEventListener('click', function () { render(b.getAttribute('data-p')); }); });
+          caption('Hybrid baru: <b>' + WALK.topComb[0].name + '</b> peringkat 1 (' + f3(WALK.topComb[0].final) + '), diikuti <b>' + WALK.topComb[1].name + '</b> (' + f3(WALK.topComb[1].final) + ') dan <b>' + WALK.topComb[2].name + '</b> (' + f3(WALK.topComb[2].final) + ').');
+          later(function () { render('content'); caption('Bila <b>hanya kemiripan ciri</b> yang dipakai, daftar berubah hampir total: game bergaya mirip Skyrim naik, tetapi banyak yang hampir tidak dimainkan siapa pun.'); }, 5200);
+          later(function () { render('pop'); caption('Bila <b>hanya terpopuler</b>: daftar yang sama untuk semua orang, tanpa memperhatikan selera pemain ini.'); }, 9200);
+          later(function () { render('baru'); caption('Kembali ke <b>hybrid baru</b>. Anda bisa mencoba tombol lain sendiri.'); }, 13000);
+        } }
+    ];
+
+
+    /* ---- kontrol ---- */
+    var chipsEl = $('wChips');
+    STEPS.forEach(function (s, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'wchip'; b.textContent = (i + 1) + '. ' + s.chip; b.setAttribute('role', 'tab');
+      b.addEventListener('click', function () { go(i, false); }); chipsEl.appendChild(b);
+    });
+    function setPlayUi() { $('wPlay').textContent = playing ? 'Jeda' : (cur === STEPS.length - 1 && !adv ? 'Putar ulang' : 'Putar'); }
+    function go(i, auto) {
+      clearAll(); cur = Math.max(0, Math.min(STEPS.length - 1, i)); var s = STEPS[cur];
+      stage.innerHTML = ''; ttl.textContent = s.title; dsc.textContent = s.desc; cap.innerHTML = ''; cap.style.opacity = 1;
+      Array.prototype.forEach.call(chipsEl.children, function (c, k) { c.className = 'wchip' + (k === cur ? ' on' : (k < cur ? ' done' : '')); c.setAttribute('aria-selected', k === cur); });
+      $('wCount').textContent = 'Langkah ' + (cur + 1) + ' dari ' + STEPS.length;
+      $('wPrev').disabled = cur === 0; $('wNext').disabled = cur === STEPS.length - 1;
+      prog.style.transition = 'none'; prog.style.width = '0%';
+      s.run();
+      if (auto !== false && playing) {
+        void prog.offsetWidth; prog.style.transition = 'width ' + (reduce ? 0 : s.dur) + 'ms linear'; prog.style.width = '100%';
+        adv = setTimeout(function () { adv = null; if (cur < STEPS.length - 1) go(cur + 1, true); else { playing = false; setPlayUi(); } }, reduce ? 1500 : s.dur);
+      } else { playing = false; }
+      setPlayUi();
+    }
+    $('wPlay').addEventListener('click', function () {
+      if (playing) { playing = false; clearAll(); prog.style.transition = 'none'; setPlayUi(); go(cur, false); return; }
+      playing = true; go(cur === STEPS.length - 1 && !adv ? 0 : cur, true);
+    });
+    $('wPrev').addEventListener('click', function () { go(cur - 1, false); });
+    $('wNext').addEventListener('click', function () { go(cur + 1, false); });
+    $('wRestart').addEventListener('click', function () { playing = true; go(0, true); });
+
+    var qs = /[?&]step=(\d)/.exec(location.search);
+    if (qs) { go(+qs[1] - 1, false); }
+    else {
+      var wio = new IntersectionObserver(function (es) {
+        if (es[0].isIntersecting && cur < 0) { playing = true; go(0, true); wio.disconnect(); }
+      }, { threshold: 0.35 });
+      wio.observe($('walk'));
+    }
+  })();
+
+  /* menu aktif */
+  var links = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
+  var secs = links.map(function (a) { return document.querySelector(a.getAttribute('href')); });
+  links[0].classList.add('active');
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting) {
+        var i = secs.indexOf(e.target);
+        links.forEach(function (a, j) { a.classList.toggle('active', j === i); });
+        var act = links[i]; if (act) { $('nav').scrollTo({ left: act.offsetLeft - 40, behavior: 'smooth' }); }
+      }
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  secs.forEach(function (s) { if (s) io.observe(s); });
+
+})();
+</script>
+</body>
+</html>
