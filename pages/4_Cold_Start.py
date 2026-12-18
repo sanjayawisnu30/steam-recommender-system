@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from steam_ai.ui import inject_css, bar_h, load_json, load_pipeline, need
+from steam_ai.ui import sekat, inject_css, bar_h, load_json, load_pipeline, need
 
 st.set_page_config(page_title="Cold Start · Steam", page_icon=":material/sports_esports:", layout="wide")
 inject_css()
@@ -11,6 +11,22 @@ p = load_pipeline()
 route = need(load_json("route_eval.json"), "python scripts/03_eval_routes.py")
 
 st.title("Cold Start")
+st.markdown("Pilih tag dan game favorit untuk melihat rekomendasi bagi user tanpa riwayat. Di bawahnya ada penjelasan tangga fallback dan evaluasinya.")
+
+# ------------------------------------------------------------------------------ demo
+st.header("Coba sendiri")
+c1, c2 = st.columns(2)
+tags = c1.multiselect("Genre / tag", p.rec.available_tags(40), default=["Co-op"])
+fav = c2.multiselect("Game favorit (opsional)", [str(n) for n in p.rec.items_df["name"].iloc[np.argsort(-p.rec.pop)[:300]]], max_selections=3)
+h = p.ask(tags=tags, favorit=fav, use_llm=False)
+st.markdown(f"**Jalur:** {h['jalur']} · **Dasar:** {h['basis']}")
+st.dataframe(pd.DataFrame([{"#": k["rank_after"], "Game": k["name"], "Sentimen": f"{k['dl_sentiment_score'] * 100:.0f}%",
+                            "Status": k["refund_risk"], "Dorongan utama": k["dorongan_utama"]} for k in h["kartu"]]),
+             hide_index=True, width="stretch")
+
+sekat("Cara kerja dan evaluasi")
+
+st.header("Tangga fallback")
 st.markdown("Collaborative filtering butuh riwayat. Bila riwayat user kurang, aplikasi turun ke metode berikutnya yang datanya tersedia "
             "dan menampilkan dasar rekomendasinya di layar.")
 for no, judul, isi, warna in [
@@ -44,14 +60,3 @@ tab = pd.DataFrame([{"Game diketahui": int(m), "Populer": A[m]["ndcg_populer"], 
 st.dataframe(tab, hide_index=True, width="stretch")
 st.caption("NDCG@10. Pada 1–2 game, hybrid berbobot notebook kalah dari popularitas saja, sedangkan bobot jalur light menang signifikan. "
            "Rincian grafik ada di halaman Recommender.")
-
-# ------------------------------------------------------------------------------ demo
-st.header("Coba sendiri")
-c1, c2 = st.columns(2)
-tags = c1.multiselect("Genre / tag", p.rec.available_tags(40), default=["Co-op"])
-fav = c2.multiselect("Game favorit (opsional)", [str(n) for n in p.rec.items_df["name"].iloc[np.argsort(-p.rec.pop)[:300]]], max_selections=3)
-h = p.ask(tags=tags, favorit=fav, use_llm=False)
-st.markdown(f"**Jalur:** {h['jalur']} · **Dasar:** {h['basis']}")
-st.dataframe(pd.DataFrame([{"#": k["rank_after"], "Game": k["name"], "Sentimen": f"{k['dl_sentiment_score'] * 100:.0f}%",
-                            "Status": k["refund_risk"], "Dorongan utama": k["dorongan_utama"]} for k in h["kartu"]]),
-             hide_index=True, width="stretch")

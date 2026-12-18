@@ -2,7 +2,7 @@
 import pandas as pd
 import streamlit as st
 
-from steam_ai.ui import inject_css, line_multi, bar_h, load_json, load_pipeline, need
+from steam_ai.ui import sekat, inject_css, line_multi, bar_h, load_json, load_pipeline, need
 
 st.set_page_config(page_title="Recommender · Steam", page_icon=":material/sports_esports:", layout="wide")
 inject_css()
@@ -11,7 +11,26 @@ rep = need(load_json("recommender_report.json"), "python scripts/05_export_repor
 route = load_json("route_eval.json")
 
 st.title("Recommender")
-st.markdown("Halaman ini menunjukkan cara game dipilih untuk seorang user. Skor hybrid menggabungkan empat komponen, "
+st.markdown("Masukkan User ID untuk melihat daftar mentah dari recommender. Di bawahnya ada penjelasan cara kerja dan hasil evaluasinya.")
+
+# ------------------------------------------------------------------------------ coba sendiri
+st.header("Coba sendiri")
+uid_txt = st.text_input("User ID", value="151603712", help="Contoh: 151603712 (riwayat banyak), 144736 (1 game)")
+if uid_txt.strip().isdigit() and p.rec.has_user(int(uid_txt)):
+    uid = int(uid_txt)
+    jalur = p.rec.route(p.rec.n_played(uid))
+    st.markdown(f"**{p.rec.n_played(uid)} game** · jalur **{jalur}** · sering dimainkan: {', '.join(p.rec.played_games(uid, 5))}")
+    r = p.rec.recommend(uid, 10)
+    st.dataframe(r.rename(columns={"name": "Game", "genres": "Genre", "price": "Harga", "ml_score": "Skor ML",
+                                   "dorongan_utama": "Dorongan utama"}).drop(columns="appid"), hide_index=True, width="stretch")
+    st.caption("Ini daftar mentah dari recommender, sebelum diurutkan ulang dengan sentimen (lihat Beranda untuk hasil akhir).")
+else:
+    st.warning("User ID tidak ditemukan.")
+
+sekat("Cara kerja dan evaluasi")
+
+st.header("Komponen skor hybrid")
+st.markdown("Skor hybrid menggabungkan empat komponen, "
             "masing-masing dinormalisasi ke skala 0–1.")
 st.table(pd.DataFrame({
     "Komponen": ["Popularitas", "Content-based", "User-based CF", "Item-based CF"],
@@ -72,17 +91,3 @@ else:
                "disembunyikan (matriks latih dibangun tanpa game tersembunyi). Untuk 1–2 game, “bobot terpilih” = bobot jalur light "
                "(dipakai aplikasi). Untuk ≥ 3 game itu bobot alternatif yang **belum dipakai** karena berbeda dari tuning notebook; "
                "protokol evaluasinya berbeda, jadi ini keputusan yang masih terbuka.")
-
-# ------------------------------------------------------------------------------ coba sendiri
-st.header("Coba sendiri")
-uid_txt = st.text_input("User ID", value="151603712", help="Contoh: 151603712 (riwayat banyak), 144736 (1 game)")
-if uid_txt.strip().isdigit() and p.rec.has_user(int(uid_txt)):
-    uid = int(uid_txt)
-    jalur = p.rec.route(p.rec.n_played(uid))
-    st.markdown(f"**{p.rec.n_played(uid)} game** · jalur **{jalur}** · sering dimainkan: {', '.join(p.rec.played_games(uid, 5))}")
-    r = p.rec.recommend(uid, 10)
-    st.dataframe(r.rename(columns={"name": "Game", "genres": "Genre", "price": "Harga", "ml_score": "Skor ML",
-                                   "dorongan_utama": "Dorongan utama"}).drop(columns="appid"), hide_index=True, width="stretch")
-    st.caption("Ini daftar mentah dari recommender, sebelum diurutkan ulang dengan sentimen (lihat Beranda untuk hasil akhir).")
-else:
-    st.warning("User ID tidak ditemukan.")

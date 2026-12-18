@@ -4,7 +4,7 @@ import streamlit as st
 
 from steam_ai.genai import ATURAN, MODELS, PROMPT_VERSION, build_prompt
 from steam_ai.paths import ART_DIR
-from steam_ai.ui import inject_css, load_json, load_pipeline
+from steam_ai.ui import sekat, inject_css, load_json, load_pipeline
 
 st.set_page_config(page_title="GenAI & RAG · Steam", page_icon=":material/sports_esports:", layout="wide")
 inject_css()
@@ -21,23 +21,6 @@ ada = p.client is not None and p.client.available
 c[2].metric("Status Gemini", "kunci terisi" if ada else "tanpa kunci")
 n_cache = len(list((ART_DIR / "cache_genai").glob("*.json"))) if (ART_DIR / "cache_genai").exists() else 0
 st.caption(f"Cache ringkasan: {n_cache} entri · versi prompt {PROMPT_VERSION}. Cache otomatis tidak terpakai bila artefak atau prompt berubah.")
-
-st.header("Masukan, pengaman, keluaran")
-a, b, d = st.columns(3)
-with a:
-    st.subheader("Masukan")
-    st.markdown("- Top-10 game final + skor ML dan sentimen\n- Status risiko & jumlah ulasan\n- Maks. 2 kutipan positif + 2 negatif per game\n"
-                "- Deskripsi singkat & spesifikasi PC\n- Profil user: nama game yang dimainkan / tag pilihan (tanpa User ID)\n- Dasar rekomendasi")
-with b:
-    st.subheader("Pengaman")
-    st.markdown("- Jawab hanya dari DATA; tidak ada → “tidak tersedia”\n- Tidak boleh menambah/mengganti/mengurutkan ulang game\n"
-                "- `appid` di luar daftar → ditolak, diulang sekali\n- JSON rusak / jaringan gagal → templat statis\n- Cache disk; kunci API tidak pernah dicetak")
-with d:
-    st.subheader("Keluaran (JSON)")
-    st.code('{\n "ringkasan": "2-3 kalimat",\n "rekomendasi": [\n  {"appid": 570,\n   "alasan": "...",\n   "catatan_risiko": "..."}\n ],\n'
-            ' "catatan_data": "..."\n}', language="json")
-with st.expander("Teks aturan lengkap yang dikirim ke model (system instruction)"):
-    st.code(ATURAN, language="text")
 
 # ------------------------------------------------------------------------------ contoh prompt
 st.header("Contoh prompt untuk satu user")
@@ -66,6 +49,25 @@ if q.strip():
         aid = int(hit.loc[hit["name"] == pilih, "appid"].iloc[0])
         ctx = p.rag.context(aid)
         st.json(ctx, expanded=True)
+
+sekat("Cara kerja")
+
+st.header("Masukan, pengaman, keluaran")
+a, b, d = st.columns(3)
+with a:
+    st.subheader("Masukan")
+    st.markdown("- Top-10 game final + skor ML dan sentimen\n- Status risiko & jumlah ulasan\n- Maks. 2 kutipan positif + 2 negatif per game\n"
+                "- Deskripsi singkat & spesifikasi PC\n- Profil user: nama game yang dimainkan / tag pilihan (tanpa User ID)\n- Dasar rekomendasi")
+with b:
+    st.subheader("Pengaman")
+    st.markdown("- Jawab hanya dari DATA; tidak ada → “tidak tersedia”\n- Tidak boleh menambah/mengganti/mengurutkan ulang game\n"
+                "- `appid` di luar daftar → ditolak, diulang sekali\n- JSON rusak / jaringan gagal → templat statis\n- Cache disk; kunci API tidak pernah dicetak")
+with d:
+    st.subheader("Keluaran (JSON)")
+    st.code('{\n "ringkasan": "2-3 kalimat",\n "rekomendasi": [\n  {"appid": 570,\n   "alasan": "...",\n   "catatan_risiko": "..."}\n ],\n'
+            ' "catatan_data": "..."\n}', language="json")
+with st.expander("Teks aturan lengkap yang dikirim ke model (system instruction)"):
+    st.code(ATURAN, language="text")
 
 # ------------------------------------------------------------------------------ sampel live
 st.header("Contoh hasil live Gemini")

@@ -54,6 +54,7 @@ def inject_css() -> None:
     div.stButton>button:not([kind="primary"]):hover{background:#3d6c8d;color:#fff}
     [data-testid="stMetricValue"]{font-size:1.7rem;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15}
     [data-testid="stMetricValue"]>div{white-space:normal;overflow:visible;text-overflow:clip}
+    .sekat{margin:2.2rem 0 1rem;padding:8px 14px;background:#16202d;border-left:3px solid #66c0f4;color:#66c0f4;font-size:13px;letter-spacing:1.5px;text-transform:uppercase}
     .badge{display:inline-block;padding:2px 10px;border-radius:3px;font-size:12.5px;font-weight:600;margin:0 6px 4px 0}
     .muted{color:#8f98a0}
     .rank{font-size:26px;font-weight:700;color:#66c0f4;line-height:1.1}
@@ -61,6 +62,11 @@ def inject_css() -> None:
     .risknote{background:#3a3014;border-left:3px solid #f2c744;padding:6px 12px;border-radius:2px;font-size:14px;margin:6px 0}
     .sumbox{background:#16202d;border-left:3px solid #66c0f4;padding:14px 18px;border-radius:2px}
     </style>""", unsafe_allow_html=True)
+
+
+def sekat(judul: str) -> None:
+    """Pembatas antar bagian halaman (bagian uji coba di atas, penjelasan cara kerja di bawah)."""
+    st.markdown(f'<div class="sekat">{html.escape(judul)}</div>', unsafe_allow_html=True)
 
 
 @st.cache_resource(show_spinner="Memuat model dan indeks…")
